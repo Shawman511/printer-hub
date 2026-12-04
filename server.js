@@ -513,7 +513,16 @@ const ACTIONS = {
     // itself reports (e.g. the Kobra X's per-file printer_model).
     const known = library.findByName(String(body.file));
     if (known && known.kind !== 'model') assertFits(known, p);
+    // A finished print may still be on the plate: only start once someone says
+    // the bed is clear, and clear the printer's own notice first (the AD5M
+    // waits on it), as the Clear button does.
+    const finished = view(p.state).status === 'completed';
+    if (finished && body.bedClear !== true) throw new Error('The last print may still be on the bed. Confirm the bed is clear to start.');
     return (async () => {
+      if (finished) {
+        await p.clear();
+        cleared.set(p.state.id, p.state.job?.file || '');
+      }
       // Remember grams per slot for this start so the job can charge the right rolls.
       const opts = await p.printOptions(String(body.file)).catch(() => null);
       const perSlot = withLibraryGrams(String(body.file), opts?.colors)?.map((c) => ({ slot: body.mapping?.[c.index] != null ? Number(body.mapping[c.index]) : c.slot, grams: c.grams || 0 })) ?? null;

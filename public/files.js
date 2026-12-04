@@ -211,20 +211,31 @@ const Files = (() => {
       body.append(label);
       checks.set(o.key, box);
     }
-    const warn = document.createElement('p');
-    warn.className = 'dlg-hint';
-    warn.textContent = 'Make sure the bed is clear before starting.';
-    body.append(warn);
+    // A finished print may still be on the plate, so starting needs a yes; the
+    // hub then clears the printer's "remove the print" notice before starting.
+    let bedOk = null;
+    if (cards.get(printerId)?.state.status === 'completed') {
+      const label = document.createElement('label');
+      label.className = 'check pd-bed-ok';
+      bedOk = Object.assign(document.createElement('input'), { type: 'checkbox', onchange: () => validate() });
+      label.append(bedOk, ' The last print is off the bed and the bed is clear');
+      body.append(label);
+    } else {
+      const warn = document.createElement('p');
+      warn.className = 'dlg-hint';
+      warn.textContent = 'Make sure the bed is clear before starting.';
+      body.append(warn);
+    }
 
     function validate() {
-      start.disabled = [...selects.values()].some((s) => s.value === '') || (colorsOk && !colorsOk.checked);
+      start.disabled = [...selects.values()].some((s) => s.value === '') || (colorsOk && !colorsOk.checked) || (bedOk && !bedOk.checked);
     }
     validate();
 
     dlg.onclose = async () => {
       if (dlg.returnValue !== 'start' || req !== printReq) return;
       const mapping = Object.fromEntries([...selects].map(([k, s]) => [k, Number(s.value)]));
-      const payload = { file, mapping, ...Object.fromEntries([...checks].map(([k, b]) => [k, b.checked])) };
+      const payload = { file, mapping, ...Object.fromEntries([...checks].map(([k, b]) => [k, b.checked])), ...(bedOk ? { bedClear: bedOk.checked } : {}) };
       try {
         await api(`/api/printers/${enc(printerId)}/print`, { body: payload });
         toast(`Starting ${file} on ${printerName(printerId)}`);
