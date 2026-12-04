@@ -3,6 +3,15 @@
 What changed in each version. The running version is shown under the name in
 the app's top bar.
 
+## Unreleased
+
+### Added
+- **Bed-clear check when starting a print.** On a printer that still shows a
+  finished print (**Done**), the print dialog asks you to tick that the bed is
+  clear. The hub then clears the printer, dismissing the Adventurer 5M's "clear
+  the platform" prompt, and starts the print, so you don't have to press
+  **Clear** first.
+
 ## 0.22.2 — 2026-11-09
 
 ### Fixed
