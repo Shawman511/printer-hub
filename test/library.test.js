@@ -45,6 +45,15 @@ test('a renamed file still answers to its old name, and is sent again', async ()
   } finally { done(); }
 });
 
+test('a .gcode sent to the AD5X is found by the .gcode.3mf name it reports', async () => {
+  const { lib, add, done } = await setup();
+  try {
+    const a = await add('rim.gcode');
+    assert.equal(lib.findByName('rim.gcode.3mf').id, a.id);
+    assert.equal(lib.findByName('other.gcode.3mf'), null);
+  } finally { done(); }
+});
+
 test('bad renames are refused and change nothing', async () => {
   const { lib, add, done } = await setup();
   try {

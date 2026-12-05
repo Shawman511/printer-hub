@@ -117,7 +117,7 @@ Your printers, accounts and history are kept.
 | **Klipper (Moonraker)** | Voron, Creality K1 / Sonic Pad, Elegoo Neptune 4, Sovol, Qidi, RatRig and other Klipper printers | ✓ | ✓ | ✓ |
 | **OctoPrint** | Any printer running through OctoPrint / OctoPi: Creality Ender, Prusa MK3, most Marlin printers | ✓ | ✓ | ✓ |
 | **Prusa (PrusaLink)** | Prusa MK4/S, MK3.9, XL, MINI+, Core One | ✓ ¹ | ✓ | ² |
-| **FlashForge** | Adventurer 5M / 5M Pro (LAN-only mode) | ✓ | ✓ | ✓ |
+| **FlashForge** | Adventurer 5M / 5M Pro, AD5X (LAN-only mode, incl. AD5X multi-color) | ✓ | ✓ | ✓ |
 | **Anycubic** | Kobra X / Kobra 3 / S1 (LAN Mode, incl. ACE multi-color) | ✓ | ✓ | ✓ |
 
 ¹ Pause, resume and cancel; PrusaLink has no manual-control API. ² Prusa

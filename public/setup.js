@@ -80,6 +80,16 @@ const Setup = (() => {
     if (!machine && list.length) sel.value = list.find((m) => /\b0\.4\b/.test(m)) || list[0];
   }
 
+  // Some types cover models that slice differently (FlashForge 5M vs AD5X): once
+  // the test says which model this is, switch from the type's default profile.
+  function suggestSlicer(model) {
+    const t = typeOf($('ps-type').value);
+    const match = t?.slicerByModel?.find((m) => new RegExp(`\\b${m.model}\\b`, 'i').test(model || ''));
+    if (!match || $('ps-vendor').disabled) return;
+    const atDefault = $('ps-vendor').value === (t.slicer?.vendor || '') && $('ps-machine').value === (t.slicer?.machine || '');
+    if (atDefault) pickSlicer(match.slicer);
+  }
+
   function pickSlicer(slicer) {
     $('ps-vendor').value = slicer?.vendor || '';
     fillMachines(slicer?.vendor || '', slicer?.machine);
@@ -163,7 +173,10 @@ const Setup = (() => {
     result('Connecting… (up to 10 seconds)', true);
     try {
       const r = await api('/api/printer-setup/test', { body: values() });
-      if (r.ok) result(`Connected: ${[r.model, r.firmware, STATUS_LABEL[r.status] || r.status].filter(Boolean).join(' · ')}`, true);
+      if (r.ok) {
+        result(`Connected: ${[r.model, r.firmware, STATUS_LABEL[r.status] || r.status].filter(Boolean).join(' · ')}`, true);
+        suggestSlicer(r.model);
+      }
       else result(`Couldn’t connect: ${r.error}`, false);
     } catch (err) {
       result(err.message, false);

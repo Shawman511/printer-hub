@@ -23,7 +23,8 @@ class PrinterDriver extends EventEmitter {
       camera: null, // 'mjpeg' | 'flv' | null
       fans: {}, // { part: pct, aux: pct, chamber: pct } as reported
       speed: null, // { kind: 'percent'|'mode', value, options? } during prints
-      slots: null, // multi-color unit: [{ index, color:[r,g,b], type, ready }]
+      slots: null, // multi-color unit: [{ index, color:[r,g,b], type, ready, active? }]
+      station: null, // multi-color unit activity: { stage } ("Loading slot 2"), or null
       capabilities: { pause: true, resume: true, cancel: true, light: false, files: true },
       updatedAt: null,
     };
@@ -62,6 +63,8 @@ class PrinterDriver extends EventEmitter {
   //   { action: 'fan', fan: 'part', pct }
   //   { action: 'speed', value }                        (driver-specific scale)
   //   { action: 'motorsOff' }
+  //   { action: 'slot', op: 'load'|'unload'|'cancel', slot }        (slot index from 0)
+  //   { action: 'slotConfig', slot, material, color: [r, g, b] }   (what the slot holds)
   // validateControl() enforces the shared safety rules before a driver runs it.
   async control() { throw new Error('manual control not supported'); }
 
@@ -99,6 +102,28 @@ class PrinterDriver extends EventEmitter {
       case 'speed':
         if (!['printing', 'paused', 'pausing'].includes(this.state.status)) throw new Error('Speed can only be changed during a print');
         return cmd;
+      case 'slot':
+      case 'slotConfig': {
+        if (!this.state.capabilities.control?.slots) throw new Error('This printer has no filament slots to control');
+        const slot = (this.state.slots || []).find((s) => s.index === Number(cmd.slot));
+        if (!slot) throw new Error('Unknown filament slot');
+        if (cmd.action === 'slotConfig') {
+          if (busy) throw new Error('Can’t change a slot during a print');
+          const material = String(cmd.material || '').trim();
+          if (!/^[A-Za-z0-9+\- ]{1,16}$/.test(material)) throw new Error('Material must be 1–16 letters, numbers, + or -');
+          const color = Array.isArray(cmd.color) ? cmd.color.map(Number) : [];
+          if (color.length !== 3 || color.some((v) => !Number.isInteger(v) || v < 0 || v > 255)) throw new Error('Color must be [r, g, b]');
+          return { action: 'slotConfig', slot: slot.index, material, color };
+        }
+        if (!['load', 'unload', 'cancel'].includes(cmd.op)) throw new Error('op must be load, unload or cancel');
+        if (cmd.op !== 'cancel' && busy) throw new Error('Can’t load or unload filament during a print');
+        if (cmd.op === 'load' && !slot.ready) throw new Error(`Slot ${slot.index + 1} has no filament`);
+        // `active` = this slot's filament is at the nozzle. One slot at a time.
+        const loaded = (this.state.slots || []).find((s) => s.active);
+        if (cmd.op === 'load' && loaded) throw new Error(`Unload slot ${loaded.index + 1} first`);
+        if (cmd.op === 'unload' && loaded?.index !== slot.index) throw new Error(`Slot ${slot.index + 1} isn’t loaded`);
+        return { action: 'slot', op: cmd.op, slot: slot.index };
+      }
       default:
         throw new Error(`Unknown control action: ${cmd.action}`);
     }

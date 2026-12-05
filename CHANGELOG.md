@@ -3,6 +3,20 @@
 What changed in each version. The running version is shown under the name in
 the app's top bar.
 
+## Unreleased
+
+### Added
+- **FlashForge AD5X**, with its 4-slot material station. It uses the FlashForge
+  type and is recognized once connected. The Filament panel shows the slots and
+  can load, unload and set each slot's material; starting a print maps the
+  file's colors to slots like the Kobra X's ACE; speed goes to 500%. Tested on
+  an AD5X with firmware 3.1.8-1.1.1.
+- **Files for the AD5X and the Adventurer 5M aren't mixed up:** each is refused
+  on the other, and an AD5X uses the AD5X slicer profile.
+- **G-code reaches the AD5X:** it's sent as a .gcode.3mf, like OrcaSlicer does,
+  because the AD5X said yes to a plain .gcode and then didn't keep it. The hub
+  now checks that the printer lists the file before calling the send done.
+
 ## 0.22.2 — 2026-11-09
 
 ### Fixed

@@ -33,12 +33,17 @@ that printer:
 - **Move:** XY jog pad, Z up/down, step size 0.1 / 1 / 10 / 50 mm, and home XY,
   Z or all.
 - **Temperatures:** nozzle and bed targets (slider or number), plus PLA, PETG
-  and ABS preheat presets and Cool down. Max 280/110 °C on the AD5M and
-  300/120 °C on the Kobra X.
-- **Fans & speed:** part fan %. During a print: AD5M speed 50–150%, or the
-  Kobra X's Silent / Standard / Sport modes.
-- **Filament:** each Kobra X ACE slot, or the AD5M's single spool, shows a
-  hub-tracked roll. See below.
+  and ABS preheat presets and Cool down. Max 280/110 °C on the AD5M and AD5X,
+  and 300/120 °C on the Kobra X.
+- **Fans & speed:** part fan %. During a print: AD5M speed 50–150%, AD5X
+  50–500%, or the Kobra X's Silent / Standard / Sport modes.
+- **Filament:** each Kobra X ACE or AD5X material-station slot, or the AD5M's
+  single spool, shows a hub-tracked roll. See below.
+- **AD5X material station:** **Load** feeds a slot's filament to the nozzle and
+  **Unload** pulls it back; both heat the nozzle and take a few minutes, and ask
+  first. One slot at a time: unload the loaded slot before loading another.
+  **Material** sets what a slot holds (shown on the printer and used to match
+  files); it moves nothing. While a load or unload runs, **Stop** cancels it.
 
 ### Filament rolls
 
@@ -48,10 +53,10 @@ every slot), so the hub tracks rolls itself:
 - **New roll** on a slot records a roll's size (1 kg by default), material and
   color. For a part-used roll, enter how many grams are left.
 - Each print's filament is charged to the slot(s) it used:
-  - Kobra X prints started from the hub: the file's per-color grams and the
-    slot mapping you chose.
-  - Kobra X prints started elsewhere: the file's per-color grams, with the
-    slots guessed the same way the print dialog suggests them.
+  - Kobra X and AD5X prints started from the hub: the file's per-color grams
+    and the slot mapping you chose.
+  - Kobra X and AD5X prints started elsewhere: the file's per-color grams, with
+    the slots guessed the same way the print dialog suggests them.
   - AD5M: the file's weight from the library, or the printer's own estimate.
 
   Cancelled or failed prints are charged by how far they got.
@@ -63,11 +68,13 @@ every slot), so the hub tracks rolls itself:
   spool, usually 200–250 g). Rolls are stored in `data/spools.json`.
 - The job log gains a Filament column, and the CSV gets `filament_g`.
 
-Safety: jog, home and motors off are refused while a print is running. The
-server enforces every limit, not just the UI.
+Safety: jog, home and motors off are refused while a print is running, and so
+are AD5X loads, unloads and slot changes (Stop still works). The server
+enforces every limit, not just the UI.
 
-Protocols: the AD5M takes G-code over its TCP API (`G91`/`G1` jog, `G28`,
-`M104`/`M140`, `M106`, `M18`) and `printerCtl_cmd` for speed. The Kobra X takes
+Protocols: the AD5M and AD5X take G-code over their TCP API (`G91`/`G1` jog,
+`G28`, `M104`/`M140`, `M106`, `M18`) and `printerCtl_cmd` for speed. The
+AD5X's slots use `ms_cmd` (load, unload, cancel) and `msConfig_cmd` (material). The Kobra X takes
 MQTT `axis/move`, `axis/turnOff`, `tempature/set`, `fan/setSpeed` and
 `print/update`.
 

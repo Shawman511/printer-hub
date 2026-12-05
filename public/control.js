@@ -334,7 +334,13 @@ const Control = (() => {
       ? state.slots
       : [{ index: 0, color: null, type: '', ready: true, single: true }];
     const mine = spools.filter((s) => s.printerId === state.id);
-    const sig = JSON.stringify([state.id, slots, mine]);
+    // Material station controls (AD5X): load, unload and what each slot holds.
+    const station = state.capabilities?.control?.slots && state.slots?.length ? state.capabilities.control.slots : null;
+    const stage = state.station?.stage || null;
+    const locked = !state.online || BUSY.includes(state.status) || !!stage;
+    $('ctl-station').hidden = !stage;
+    $('ctl-station').firstElementChild.textContent = stage ? `${stage}… ` : '';
+    const sig = JSON.stringify([state.id, slots, mine, station && [locked, stage]]);
     if (box.dataset.sig === sig) return;
     box.dataset.sig = sig;
     box.replaceChildren(...slots.map((s) => {
@@ -369,8 +375,47 @@ const Control = (() => {
           actions.append(ab);
         }
       }
+      if (station && !s.single) stationButtons(actions, state, s, locked);
       return el;
     }));
+  }
+
+  function stationButtons(actions, state, s, locked) {
+    const btn = (text, onclick, ghost = true) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: `btn small${ghost ? ' ghost' : ''}`, textContent: text, disabled: locked });
+      b.onclick = onclick;
+      actions.append(b);
+    };
+    const where = `slot ${s.index + 1} on ${state.name}`;
+    // One slot at a time: unload the loaded slot before loading another.
+    const anyLoaded = state.slots.some((x) => x.active);
+    if (s.active) {
+      btn('Unload', () => {
+        if (!confirm(`Unload the filament from the nozzle back to ${where}? The printer heats the nozzle and pulls the filament back. It takes a few minutes.`)) return;
+        send({ action: 'slot', op: 'unload', slot: s.index }, `Unloading ${where}`);
+      });
+    } else if (s.ready && !anyLoaded) {
+      btn('Load', () => {
+        if (!confirm(`Load the filament from ${where} into the nozzle? The printer heats the nozzle and feeds the filament. It takes a few minutes.`)) return;
+        send({ action: 'slot', op: 'load', slot: s.index }, `Loading ${where}`);
+      });
+    }
+    btn('Material', () => openSlotMaterial(state, s));
+  }
+
+  function openSlotMaterial(state, slot) {
+    const dlg = $('slot-dlg');
+    const f = dlg.querySelector('form');
+    f.reset();
+    dlg.querySelector('.sd-title').textContent = `${state.name}, slot ${slot.index + 1}`;
+    f.material.value = slot.type || '';
+    f.color.value = hex(slot.color);
+    dlg.onclose = () => {
+      if (dlg.returnValue !== 'save') return;
+      send({ action: 'slotConfig', slot: slot.index, material: f.material.value.trim(), color: rgb(f.color.value) }, `Slot ${slot.index + 1} set to ${f.material.value.trim()}`);
+    };
+    dlg.returnValue = '';
+    dlg.showModal();
   }
 
   const hex = (c) => '#' + (c || [204, 204, 204]).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
@@ -490,6 +535,10 @@ const Control = (() => {
       toast(nozzle ? `Preheating for ${b.textContent}` : 'Cooling down');
     }));
 
+    $('ctl-station-cancel').addEventListener('click', () => {
+      const active = view.state?.slots?.find((s) => s.active) || view.state?.slots?.[0];
+      if (active && confirm('Stop the filament load or unload?')) send({ action: 'slot', op: 'cancel', slot: active.index }, 'Stopping');
+    });
     $('ctl-slots-refresh').addEventListener('click', async () => {
       try { await api(`/api/printers/${enc(printerId)}/slots`, { body: {} }); } catch (err) { toast(err.message, true); }
     });

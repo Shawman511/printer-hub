@@ -101,7 +101,7 @@ curl -fsS -b "$JAR" "$HUB/api/printer-setup/types" | jq '.[] | {type, help, fiel
 | `moonraker` | Klipper printers | Address; API key only if Moonraker requires one |
 | `octoprint` | Anything on OctoPrint | Address, API key |
 | `prusalink` | Prusa MK4, XL, MINI+, Core One | Address, username `maker`, password from the printer's screen |
-| `flashforge` | Adventurer 5M / 5M Pro | Address, serial number, check code (LAN-only mode) |
+| `flashforge` | Adventurer 5M / 5M Pro, AD5X | Address, serial number, check code (LAN-only mode) |
 | `anycubic` | Kobra X / Kobra 3 / S1 | Address (LAN Mode on) |
 | `mock` | A simulated printer, for trying the hub | Nothing |
 

@@ -144,6 +144,8 @@
         <div class="panel-head"><h3 id="ctl-fil-h">Filament</h3>
           <button class="btn small ghost" type="button" id="ctl-slots-refresh">Refresh</button>
         </div>
+        <p class="dlg-hint ctl-station" id="ctl-station" hidden><span></span>
+          <button class="btn small ghost" type="button" id="ctl-station-cancel">Stop</button></p>
         <div id="ctl-slots"></div>
       </section>
     </div>
@@ -771,6 +773,27 @@
       </div>
       <div class="dlg-actions">
         <button class="btn ghost rd-remove" type="button">Remove roll</button>
+        <span class="grow"></span>
+        <button class="btn ghost" value="cancel" formnovalidate>Cancel</button>
+        <button class="btn primary" value="save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="slot-dlg">
+    <form method="dialog" class="dlg form">
+      <h3 class="sd-title">Slot material</h3>
+      <p class="dlg-hint sd-hint">What the printer shows for this slot and matches against files. It doesn’t move anything.</p>
+      <div class="form-row">
+        <label>Material <input name="material" list="sd-materials" maxlength="16" required pattern="[A-Za-z0-9+- ]{1,16}" placeholder="PLA"></label>
+        <label>Color <input name="color" type="color" value="#ffffff"></label>
+      </div>
+      <datalist id="sd-materials">
+        <option value="PLA"></option><option value="PLA-CF"></option><option value="SILK"></option><option value="PETG"></option>
+        <option value="PETG-CF"></option><option value="ABS"></option><option value="TPU"></option><option value="PA-CF"></option>
+        <option value="PC"></option><option value="PC-ABS"></option><option value="PET-CF"></option><option value="PAHT-CF"></option>
+      </datalist>
+      <div class="dlg-actions">
         <span class="grow"></span>
         <button class="btn ghost" value="cancel" formnovalidate>Cancel</button>
         <button class="btn primary" value="save">Save</button>

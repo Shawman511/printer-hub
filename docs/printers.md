@@ -9,11 +9,12 @@
 | **Klipper (Moonraker)** | Voron, Creality K1 / Sonic Pad, Elegoo Neptune 4, Sovol, Qidi, RatRig and other Klipper printers with Mainsail or Fluidd | ✓ | ✓ | ✓ | ✓ (Moonraker webcams) |
 | **OctoPrint** | Any printer connected to OctoPrint / OctoPi (Creality Ender, Prusa MK3, most Marlin printers) | ✓ | ✓ | ✓ | ✓ (OctoPrint webcam) |
 | **Prusa (PrusaLink)** | Prusa MK4/S, MK3.9, XL, MINI+, Core One | ✓ | pause / resume / cancel | ✓ | stream URL only |
-| **FlashForge Adventurer 5M / 5M Pro** | Stock firmware, LAN-only mode | ✓ | ✓ | ✓ | ✓ |
+| **FlashForge Adventurer 5M / 5M Pro / AD5X** | Stock firmware, LAN-only mode (incl. the AD5X’s 4-slot material station) | ✓ | ✓ | ✓ | ✓ |
 | **Anycubic Kobra X / Kobra 3 / S1** | Stock firmware, LAN Mode (incl. ACE multi-color) | ✓ | ✓ | ✓ | ✓ |
 | **Simulator** | A pretend printer for trying the hub | ✓ | ✓ | ✓ | ✓ |
 
-The FlashForge and Anycubic drivers are used daily on real printers. The
+The FlashForge and Anycubic drivers are used daily on real printers; the AD5X
+was tested on one printer (firmware 3.1.8-1.1.1). The
 Klipper, OctoPrint and PrusaLink drivers follow those projects' documented
 APIs and are tested against simulated servers in [`test/`](../test/), but haven't
 been run against every model. If something doesn't work with yours, please
@@ -65,7 +66,7 @@ password are on its screen under *Settings → Network*; the username is `maker`
 Older firmware shows an API key instead of a password. Prusa printers have no
 local camera stream, but you can enter one (e.g. a webcam on a Pi).
 
-### FlashForge Adventurer 5M / 5M Pro
+### FlashForge Adventurer 5M / 5M Pro / AD5X
 
 On the printer's screen, turn on
 **LAN-only mode** in the network settings; it then shows a **check code**. The
@@ -74,7 +75,16 @@ serial number is under About / device info. With both you get everything
 and pause/resume/cancel still work over the older TCP API, which allows one
 client at a time, so it can clash with FlashPrint or Orca. The camera is
 `http://<ip>:8080/?action=stream` (standard on the 5M Pro; an add-on for the
-5M).
+5M and AD5X).
+
+The **AD5X** uses the same type: the hub recognizes it once connected. Its
+material station needs the serial number and check code, and then shows the four
+slots, maps a file's colors to slots when you start a print, and can load,
+unload and set each slot's material. The printer only reports colors for its 10
+most recently used files, so an older file has to be sent again before printing
+it. Pick the **Flashforge AD5X 0.4 nozzle** slicer profile (the setup form does
+when the connection test finds an AD5X); files sliced for the Adventurer 5M are
+refused on the AD5X, and the other way round.
 
 ### Anycubic Kobra X / Kobra 3 / S1
 

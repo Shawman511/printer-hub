@@ -530,6 +530,8 @@ select.small { padding: 4px 8px; font-size: 13px; max-width: 150px; }
 .spool-left { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; min-height: 1em; }
 .spool-actions { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
 .spool-actions .btn { padding: 3px 8px; font-size: 12px; }
+.ctl-station { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+.ctl-station[hidden] { display: none; }
 .dlg-actions .grow { flex: 1; }
 .rd-new, .rd-adjust { display: flex; flex-direction: column; gap: 12px; }
 .rd-new[hidden], .rd-adjust[hidden] { display: none; }
