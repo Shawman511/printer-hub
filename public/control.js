@@ -36,11 +36,7 @@ const Control = (() => {
   }
 
   function close() {
-    view.player?.destroy();
-    view.player = null;
-    root.querySelector('.ctl-cam').querySelectorAll('img, video').forEach(stopMedia);
-    root.querySelector('.ctl-cam').classList.remove('has-feed');
-    view.camKind = undefined;
+    stopCamera(view);
   }
 
   function syncPrinterSelect() {
@@ -442,7 +438,7 @@ const Control = (() => {
     drop.addEventListener('drop', (e) => handle(e.dataTransfer.files[0]));
     $('ctl-browse').addEventListener('click', () => Files.openPrinterFiles(printerId));
 
-    root.querySelector('.ctl-cam .cam-full').addEventListener('click', () => root.querySelector('.ctl-cam').requestFullscreen?.());
+    root.querySelector('.ctl-cam .cam-full').addEventListener('click', () => toggleFullscreen(root.querySelector('.ctl-cam')));
     initCrop();
 
     const act = (name, fn) => root.querySelector(`[data-act="${name}"]`).addEventListener('click', fn);
@@ -503,5 +499,7 @@ const Control = (() => {
     setSpools,
     onState: (state) => { if (state.id === printerId && !root.hidden) render(state); },
     get printerId() { return printerId; },
+    pauseCamera: () => stopCamera(view),
+    resumeCamera: () => { if (printerId && view.state && !root.hidden) mountCamera(view); },
   };
 })();

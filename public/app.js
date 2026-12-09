@@ -98,14 +98,24 @@ function layoutCrop(cam) {
   });
 }
 
-function mountCamera(card) {
-  const { el, state } = card;
-  const cam = el.querySelector('.cam');
-  if (card.camKind === state.camera) return;
+// Stop a card's (or the control view's) camera and forget what was mounted, so
+// the next mountCamera() starts it afresh.
+function stopCamera(card) {
+  const cam = card.el.querySelector('.cam');
   card.player?.destroy();
   card.player = null;
   cam.querySelectorAll('img, video').forEach(stopMedia);
   cam.classList.remove('has-feed');
+  card.camKind = undefined;
+}
+
+function mountCamera(card) {
+  const { el, state } = card;
+  const cam = el.querySelector('.cam');
+  // Live updates keep coming while the page is in the background; the
+  // visibilitychange handler starts the camera when it is shown again.
+  if (document.hidden || card.camKind === state.camera) return;
+  stopCamera(card);
   card.camKind = state.camera;
   if (!state.camera) return;
 
@@ -117,14 +127,19 @@ function mountCamera(card) {
     img.onerror = () => fallbackSnapshots(card);
     img.src = src;
     cam.prepend(img);
-  } else if (state.camera === 'flv' && window.mpegts?.isSupported()) {
+  } else if (state.camera === 'flv') {
+    // Browsers that can't play FLV (iPhones before iOS 17.1) get still pictures.
+    if (!window.mpegts?.isSupported()) { fallbackSnapshots(card); return; }
     const video = document.createElement('video');
     video.muted = true; video.autoplay = true; video.playsInline = true;
+    video.setAttribute('playsinline', ''); video.setAttribute('muted', '');
     cam.prepend(video);
     const player = mpegts.createPlayer({ type: 'flv', isLive: true, url: src }, { enableStashBuffer: false, liveBufferLatencyChasing: true });
     player.attachMediaElement(video);
     player.on(mpegts.Events.ERROR, () => fallbackSnapshots(card));
-    video.addEventListener('playing', () => cam.classList.add('has-feed'), { once: true });
+    const shown = () => cam.classList.add('has-feed');
+    video.addEventListener('playing', shown, { once: true });
+    video.addEventListener('loadeddata', shown, { once: true }); // also when autoplay is blocked (iOS Low Power Mode)
     video.addEventListener('loadedmetadata', () => layoutCrop(cam));
     player.load();
     video.play().catch(() => {});
@@ -132,7 +147,8 @@ function mountCamera(card) {
   }
 }
 
-// When a live stream fails, poll still snapshots instead (and retry the stream later).
+// When a live stream fails (or the browser can't play it), poll still snapshots
+// instead, and try the stream again later.
 function fallbackSnapshots(card) {
   const cam = card.el.querySelector('.cam');
   card.player?.destroy();
@@ -140,10 +156,11 @@ function fallbackSnapshots(card) {
   cam.classList.remove('has-feed');
   const img = new Image();
   img.alt = `${card.state.name} camera snapshot`;
-  img.onload = () => { cam.classList.add('has-feed'); layoutCrop(cam); };
+  let failures = 0;
+  img.onload = () => { cam.classList.add('has-feed'); layoutCrop(cam); failures = 0; };
   cam.prepend(img);
   const base = `/api/printers/${encodeURIComponent(card.state.id)}/snapshot`;
-  let failures = 0;
+  let retryTimer = null;
   const refresh = () => { img.src = `${base}?t=${Date.now()}`; };
   img.onerror = () => { cam.classList.remove('has-feed'); failures++; };
   refresh();
@@ -151,9 +168,52 @@ function fallbackSnapshots(card) {
     if (failures > 5) { clearInterval(timer); retry(); return; }
     refresh();
   }, 2000);
-  const retry = () => setTimeout(() => { card.camKind = null; mountCamera(card); }, 30000);
-  card.player = { destroy: () => clearInterval(timer) };
+  const retry = () => { retryTimer = setTimeout(() => { card.camKind = null; mountCamera(card); }, 30000); };
+  card.player = { destroy: () => { clearInterval(timer); clearTimeout(retryTimer); } };
 }
+
+// ---- Camera fullscreen. iPhones can't make a <div> fullscreen, so where the
+// browser refuses, the camera fills the window instead.
+
+function setWindowFull(cam, on) {
+  cam.classList.toggle('window-full', on);
+  document.body.classList.toggle('cam-window-full', on);
+  const btn = cam.querySelector('.cam-full');
+  btn.textContent = on ? '✕' : '⤢';
+  btn.setAttribute('aria-label', on ? 'Close fullscreen camera' : 'Fullscreen camera');
+  btn.title = on ? 'Close' : 'Fullscreen';
+  layoutCrop(cam);
+}
+
+function toggleFullscreen(cam) {
+  if (cam.classList.contains('window-full')) { setWindowFull(cam, false); return; }
+  const current = document.fullscreenElement || document.webkitFullscreenElement;
+  if (current) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+  const request = cam.requestFullscreen || cam.webkitRequestFullscreen;
+  const enabled = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+  if (!request || !enabled) { setWindowFull(cam, true); return; }
+  try { Promise.resolve(request.call(cam)).catch(() => setWindowFull(cam, true)); }
+  catch { setWindowFull(cam, true); }
+}
+
+function exitWindowFull() {
+  document.querySelectorAll('.cam.window-full').forEach((cam) => setWindowFull(cam, false));
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') exitWindowFull(); });
+
+// Phones drop camera connections while the page is in the background and the
+// picture freezes when it comes back. Stop streams while hidden (saves data and
+// battery too) and start the visible view's afresh on return.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    cards.forEach(stopCamera);
+    Control.pauseCamera();
+  } else if (document.querySelector('.view[data-view="control"]').hidden) {
+    cards.forEach(mountCamera);
+  } else {
+    Control.resumeCamera();
+  }
+});
 
 // ---- Cards ----------------------------------------------------------------------
 
@@ -176,7 +236,7 @@ function createCard(state) {
   q('.act-light').onclick = run(q('.act-light'), 'light', () => ({ on: !card.state.light }));
   q('.act-cancel').onclick = () => confirmCancel(card, run(q('.act-cancel'), 'cancel'));
   q('.act-print').onclick = () => Files.openPrinterFiles(card.state.id);
-  q('.cam-full').onclick = () => q('.cam').requestFullscreen?.();
+  q('.cam-full').onclick = () => toggleFullscreen(q('.cam'));
 
   q('.act-controls').href = `#control/${id}`;
 
@@ -315,6 +375,7 @@ function confirmCancel(card, go) {
 // ---- Views ----------------------------------------------------------------------
 
 function showView() {
+  exitWindowFull();
   // The old Totals page is now a tab of the job log.
   if (location.hash === '#totals') history.replaceState(null, '', '#jobs/items');
   const [view, arg] = (location.hash.slice(1) || 'printers').split('/');
