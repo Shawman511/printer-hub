@@ -3,7 +3,7 @@
 What changed in each version. The running version is shown under the name in
 the app's top bar.
 
-## Unreleased
+## 0.22.3 — 2026-12-09
 
 ### Fixed
 - **Cameras on phones.**
