@@ -3,6 +3,20 @@
 What changed in each version. The running version is shown under the name in
 the app's top bar.
 
+## Unreleased
+
+### Fixed
+- **Cameras on phones.**
+  - **Kobra X camera on iPhone:** it showed "No camera". iPhones on iOS 17.1
+    or later now play the live video (mpegts.js 1.8.2), and browsers that can't
+    play it show still pictures instead.
+  - **Fullscreen and Crop buttons on touch screens:** they appeared only on
+    mouse hover, so phones couldn't see them. They now stay visible.
+  - **Fullscreen on iPhone:** the button did nothing. Where the browser can't
+    go fullscreen, the camera now fills the window. Tap ✕ or press Esc to close it.
+  - **Frozen pictures after switching apps:** cameras now stop while the page
+    is in the background and start again when you come back.
+
 ## 0.22.2 — 2026-11-09
 
 ### Fixed

@@ -237,6 +237,13 @@ body {
   cursor: pointer; opacity: 0; transition: opacity 0.15s;
 }
 .cam.has-feed:hover .cam-full, .cam-full:focus-visible { opacity: 1; }
+/* Touch screens have no hover: keep the camera buttons visible. */
+@media (hover: none) { .cam.has-feed :is(.cam-full, .cam-crop) { opacity: 1; } }
+/* Fullscreen where the browser can't do it for a <div> (iPhone): fill the window. */
+.cam.window-full { position: fixed; inset: 0; z-index: 100; width: auto; height: auto; min-height: 0; aspect-ratio: auto; border-radius: 0; background: #000; }
+.cam.window-full .cam-full { opacity: 1; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); }
+.cam.window-full .cam-crop { top: max(10px, env(safe-area-inset-top)); right: calc(max(10px, env(safe-area-inset-right)) + 40px); }
+body.cam-window-full { overflow: hidden; }
 
 .body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 14px; }
 .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
