@@ -13,6 +13,8 @@ the app's top bar.
   Each one builds on the printer's stock preset and keeps only what it
   changes. Settings for another printer, printer presets and post-processing
   scripts are left out, and the import says why. Admins import and remove them.
+  The page also links to profiles people share for each printer, such as
+  tuned Adventurer 5M packs, to download and import.
 - Files sliced with a preset whose name has no layer height are named with the
   layer height they were sliced at, instead of `custom`.
 

@@ -11,6 +11,31 @@ const Profiles = (() => {
   const when = (t) => (t ? new Date(t).toLocaleDateString([], { dateStyle: 'medium' }) : '');
   let wired = false;
 
+  // Shared profiles worth knowing about, by printer type. Linked, not copied:
+  // each stays under its author's own terms.
+  const COMMUNITY = {
+    flashforge: [
+      { title: 'Adventurer 5M Pro Orca profile', by: 'Viking3DK, on Printables', url: 'https://www.printables.com/model/998738-flashforge-adventurer-5m-pro-orca-profile-new-04mm', about: 'Tuned PLA for 0.4 and 0.6 mm nozzles; PETG, ASA and TPU in progress.' },
+      { title: 'Orca filament profiles', by: 'Eolas Prints', url: 'https://eolasprints.com/en-us/blogs/3d-filament-print-profiles/orca-flashforge-flash-studio-filament-profiles-eolas-prints', about: '18 presets for Eolas PLA, PETG, ABS, ASA and TPU.' },
+    ],
+    anycubic: [
+      { title: 'Anycubic Kobra LAN (OrcaSlicer add-on)', by: 'OrcaSlicer cloud', url: 'https://cloud.orcaslicer.com/p/530b0570abc7', about: 'Anycubic Slicer Next\'s own qualities and filaments for the Kobra X. Install it in OrcaSlicer, then use Export Preset Bundle to bring them here.' },
+    ],
+  };
+  const OWN = 'Your own: in OrcaSlicer, File → Export → Export Preset Bundle, or import a .3mf project you printed well.';
+
+  function links(printerId) {
+    const type = cards.get(printerId)?.state.type;
+    const box = $('sp-links');
+    const rows = (COMMUNITY[type] || []).map((l) => el('li', {},
+      el('div', { className: 'ps-info' },
+        el('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer', textContent: l.title }),
+        el('span', { className: 'ps-where', textContent: `${l.by} · ${l.about}` }))));
+    if (!rows.length) rows.push(el('li', { className: 'ps-empty', textContent: 'No shared profiles listed for this printer yet.' }));
+    rows.push(el('li', { className: 'ps-empty', textContent: OWN }));
+    box.replaceChildren(...rows);
+  }
+
   function printerChoices(slicer) {
     return [...cards.values()].map((c) => c.state).filter((p) => slicer.printers.includes(p.id));
   }
@@ -37,6 +62,7 @@ const Profiles = (() => {
   async function list() {
     const printerId = $('sp-printer').value;
     const boxes = { process: $('sp-process'), filament: $('sp-filament') };
+    links(printerId);
     if (!printerId) { Object.values(boxes).forEach((b) => b.replaceChildren()); return; }
     let presets;
     try { presets = await api(`/api/slicer/imported?printerId=${enc(printerId)}`); } catch (err) { toast(err.message, true); return; }

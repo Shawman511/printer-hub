@@ -160,6 +160,12 @@ printer must be idle to receive files.
   scripts are never imported. A preset with the same name as a stock one gets
   `(imported)` added; importing a preset again replaces it. Imported presets
   live on the data volume (`slicer-profiles/`), so they stay through updates.
+
+  **Where to find profiles** on the same page links to profiles people share
+  for the chosen printer, such as tuned Adventurer 5M packs. The hub links to
+  them rather than shipping copies, as each stays under its author's terms:
+  download one, check its temperatures and speeds suit your filament, and
+  import it.
 - The result lands in Print files, linked to its model. Slicing a model again with
   different settings adds a new file ending in `_v2`, `_v3` and so on, and the
   earlier ones stay. Hover a file to see what it was sliced with. All versions
