@@ -800,8 +800,14 @@ const Files = (() => {
       f.filament.replaceChildren(new Option('Loading…', ''));
       try {
         const pr = await api(`/api/slicer/profiles?printerId=${enc(f.printerId.value)}`);
+        // Presets imported in Settings → Slicer profiles come first, in their own group.
+        const imported = new Set(pr.imported || []);
         const pick = (sel, names, def, remembered) => {
-          sel.replaceChildren(...names.map((n) => new Option(n.replace(/ @.*$/, ''), n)));
+          const opt = (n) => new Option(n.replace(/ @.*$/, ''), n);
+          const mine = names.filter((n) => imported.has(n));
+          const stock = names.filter((n) => !imported.has(n));
+          const group = (label, list) => { const g = document.createElement('optgroup'); g.label = label; g.append(...list.map(opt)); return g; };
+          sel.replaceChildren(...(mine.length ? [group('Imported', mine), group('Stock', stock)] : stock.map(opt)));
           sel.value = names.includes(remembered) ? remembered : def;
         };
         const mem = lastSlice.byPrinter?.[f.printerId.value] || {};

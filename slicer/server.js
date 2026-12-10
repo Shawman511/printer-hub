@@ -10,6 +10,7 @@ const { ProfileStore } = require('./profiles');
 const { applyOptions } = require('./options');
 const { usedColors, projectFilamentPresets } = require('./colors');
 const { addThumbnails } = require('./thumbnail');
+const { importPresets, removePreset } = require('./imports');
 
 const PORT = Number(process.env.PORT) || 8080;
 const ORCA_BIN = process.env.ORCA_BIN || '/opt/orca/AppRun';
@@ -29,7 +30,9 @@ const BED_TYPES = [
   { value: 'Supertack Plate', label: 'Cool Plate (SuperTack)' },
 ];
 
-const store = new ProfileStore(PROFILES_DIR);
+// Presets imported in Settings → Slicer profiles live on the data volume, so they survive updates.
+const USER_PROFILES_DIR = path.join(DATA_DIR, 'slicer-profiles');
+const store = new ProfileStore(PROFILES_DIR, USER_PROFILES_DIR);
 const version = (() => {
   try { return fs.readFileSync(path.join(path.dirname(PROFILES_DIR), '..', 'VERSION'), 'utf8').trim(); } catch { return process.env.ORCA_VERSION || 'unknown'; }
 })();
@@ -75,6 +78,7 @@ function gcodeStats(file) {
     material: pick(/; filament_type = (.+)/),
     color: pick(/; filament_colour = (.+)/),
     gramsPerFilament: pick(/; filament used \[g\] = (.+)/),
+    layerHeight: Number(pick(/; layer_height = ([\d.]+)/)) || null,
     bedType: pick(/; curr_bed_type = (.+)/),
     bedTemp: Number(pick(/; first_layer_bed_temperature = (\d+)/)) || 0,
     nozzleTemp: Number(pick(/; first_layer_temperature = (\d+)/)) || 0,
@@ -218,6 +222,7 @@ const server = http.createServer(async (req, res) => {
         machine,
         processes,
         filaments,
+        imported: [...processes, ...filaments].filter((n) => store.isImported(vendor, processes.includes(n) ? 'process' : 'filament', n)),
         bedTypes: BED_TYPES,
         defaults: {
           bedType: store.defaultBedType(vendor, machine, filament),
@@ -225,6 +230,23 @@ const server = http.createServer(async (req, res) => {
           filament,
         },
       });
+    }
+    if (url.pathname === '/profiles/imported') {
+      const vendor = url.searchParams.get('vendor');
+      const machine = url.searchParams.get('machine');
+      store.resolve(vendor, 'machine', machine);
+      const fits = { process: store.compatible(vendor, 'process', machine), filament: store.compatible(vendor, 'filament', machine) };
+      return json(res, 200, store.importedList(vendor).filter((p) => fits[p.kind].includes(p.name)));
+    }
+    if (url.pathname === '/profiles/import' && req.method === 'POST') {
+      const body = await readJson(req);
+      const file = insideData(body.input);
+      return json(res, 200, importPresets(store, USER_PROFILES_DIR, { vendor: body.vendor, machine: body.machine, file, originalName: body.name }));
+    }
+    if (url.pathname === '/profiles/remove' && req.method === 'POST') {
+      const body = await readJson(req);
+      removePreset(store, USER_PROFILES_DIR, body);
+      return json(res, 200, { ok: true });
     }
     if (url.pathname === '/slice' && req.method === 'POST') {
       const body = await readJson(req);
