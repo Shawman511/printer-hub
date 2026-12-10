@@ -597,6 +597,7 @@
       <a href="#settings" aria-current="page">Printers</a>
       <a href="#users">Users</a>
       <a href="#storage">Storage</a>
+      <a href="#profiles">Slicer profiles</a>
     </nav>
     <section class="panel">
       <div class="panel-head">
@@ -615,6 +616,7 @@
       <a href="#settings">Printers</a>
       <a href="#users">Users</a>
       <a href="#storage" aria-current="page">Storage</a>
+      <a href="#profiles">Slicer profiles</a>
     </nav>
     <div id="disk-summary" hidden>
       <div class="tiles disk-tiles">
@@ -638,12 +640,46 @@
     <p class="dlg-hint">Measured on the disk that holds the hub's data. In Docker, that's the disk behind its volume.</p>
   </section>
 
+  <section class="view page narrow" data-view="profiles" hidden>
+    <h2 class="page-h">Settings</h2>
+    <nav class="seg settings-tabs" aria-label="Settings sections">
+      <a href="#settings">Printers</a>
+      <a href="#users">Users</a>
+      <a href="#storage">Storage</a>
+      <a href="#profiles" aria-current="page">Slicer profiles</a>
+    </nav>
+    <section class="panel">
+      <div class="panel-head">
+        <h3>Imported slicer profiles</h3>
+        <label class="sp-printer">For <select id="sp-printer"></select></label>
+      </div>
+      <p class="dlg-hint">Add print and filament settings other people share, or your own from OrcaSlicer, and pick them in the Slice dialog under <strong>Imported</strong>. Each one builds on this printer's stock preset and keeps only what it changes.</p>
+      <form class="form sp-import" id="sp-import">
+        <label class="ps-field">Preset file
+          <input type="file" name="file" accept=".json,.3mf,.zip,.orca_printer,.orca_filament" required>
+        </label>
+        <p class="dlg-hint">Any of these: a preset <strong>.json</strong> from OrcaSlicer's user folder; a bundle from OrcaSlicer's <strong>File → Export → Export Preset Bundle</strong> (.orca_printer, .orca_filament or .zip); or a <strong>.3mf</strong> project, whose print and filament settings are taken from it. Settings made for a different printer are left out. Printer settings and post-processing scripts are never imported.</p>
+        <div><button class="btn primary" type="submit">Import</button></div>
+        <div class="sp-result" role="status" hidden></div>
+      </form>
+      <h3 class="sub-h">Where to find profiles</h3>
+      <p class="dlg-hint">Profiles other people share for this printer. They're made by their authors, not Printer Hub: download one, check its temperatures and speeds suit your filament, then import it above.</p>
+      <ul class="ps-list sp-links" id="sp-links"></ul>
+      <h3 class="sub-h">Print settings</h3>
+      <ul class="ps-list" id="sp-process"></ul>
+      <h3 class="sub-h">Filaments</h3>
+      <ul class="ps-list" id="sp-filament"></ul>
+      <p class="ps-empty" id="sp-unavailable" hidden></p>
+    </section>
+  </section>
+
   <section class="view page narrow" data-view="users" hidden>
     <h2 class="page-h">Settings</h2>
     <nav class="seg settings-tabs" aria-label="Settings sections">
       <a href="#settings">Printers</a>
       <a href="#users" aria-current="page">Users</a>
       <a href="#storage">Storage</a>
+      <a href="#profiles">Slicer profiles</a>
     </nav>
     <section class="panel">
       <div class="panel-head"><h3>Add a user</h3></div>
@@ -801,6 +837,7 @@
   <script src="/account.js"></script>
   <script src="/setup.js"></script>
   <script src="/timelapses.js"></script>
+  <script src="/profiles.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

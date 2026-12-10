@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const http = require('node:http');
 const https = require('node:https');
 const { FlashForgeDriver } = require('./drivers/flashforge');
@@ -295,7 +296,9 @@ async function sliceModel(item, printer, body) {
     paintInfo: printer.cfg.type === 'anycubic',
   }, 25 * 60 * 1000);
   try {
-    const layer = (/^(\d+\.\d+mm)/.exec(body.process || '') || [])[1] || 'custom';
+    // Stock presets start with their layer height; imported ones may not.
+    const layer = (/^(\d+\.\d+mm)/.exec(body.process || '') || [])[1]
+      || (result.stats.layerHeight ? `${result.stats.layerHeight.toFixed(2)}mm` : 'custom');
     const material = tag((result.stats.material || 'PLA').split(';')[0]);
     const base = tag(item.name.replace(/\.[^.]+$/, ''));
     const name = `${base}_${tag(printer.state.id)}_${layer}_${material}${copies > 1 ? `_x${copies}` : ''}.gcode`;
@@ -443,6 +446,22 @@ function sendThumb(res, file) {
   });
 }
 
+// Writes an upload to disk, stopping at `limit` bytes.
+function saveUpload(req, file, limit) {
+  return new Promise((resolve, reject) => {
+    const out = fs.createWriteStream(file);
+    let size = 0;
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) { req.destroy(); out.destroy(); reject(new Error('That file is too big to be a preset')); }
+    });
+    req.on('error', (err) => { out.destroy(); reject(err); });
+    out.on('error', reject);
+    out.on('finish', resolve);
+    req.pipe(out);
+  });
+}
+
 function readBody(req) {
   return new Promise((resolve) => {
     let data = '';
@@ -486,6 +505,7 @@ const STATIC = {
   '/theme.js': ['public/theme.js', 'text/javascript; charset=utf-8'],
   '/setup.js': ['public/setup.js', 'text/javascript; charset=utf-8'],
   '/timelapses.js': ['public/timelapses.js', 'text/javascript; charset=utf-8'],
+  '/profiles.js': ['public/profiles.js', 'text/javascript; charset=utf-8'],
   '/login': ['public/login.html', 'text/html; charset=utf-8'],
   '/login.js': ['public/login.js', 'text/javascript; charset=utf-8'],
   '/styles.css': ['public/styles.css', 'text/css; charset=utf-8'],
@@ -687,6 +707,32 @@ async function handle(req, res) {
         const profile = slicerProfileFor(p);
         if (!profile) throw new Error(`No slicer profile for ${p.state.name}`);
         return json(res, 200, await slicerCall(`/profiles?vendor=${encodeURIComponent(profile.vendor)}&machine=${encodeURIComponent(profile.machine)}`));
+      }
+      // Settings → Slicer profiles: presets imported for a printer (changes are admins only).
+      if (parts[2] === 'imported' || parts[2] === 'import') {
+        const p = printers.get(url.searchParams.get('printerId'));
+        if (!p) throw new Error('Unknown printer');
+        const profile = slicerProfileFor(p);
+        if (!profile) throw new Error(`No slicer profile for ${p.state.name}`);
+        const q = `vendor=${encodeURIComponent(profile.vendor)}&machine=${encodeURIComponent(profile.machine)}`;
+        if (parts[2] === 'imported' && req.method === 'GET') return json(res, 200, await slicerCall(`/profiles/imported?${q}`));
+        if (parts[2] === 'imported' && req.method === 'DELETE') {
+          const body = await readBody(req);
+          return json(res, 200, await slicerCall('/profiles/remove', { vendor: profile.vendor, kind: body.kind, name: body.name }));
+        }
+        if (parts[2] === 'import' && req.method === 'POST') {
+          const name = path.basename(String(url.searchParams.get('name') || 'preset.json'));
+          if (!/\.(json|3mf|zip|orca_printer|orca_filament)$/i.test(name)) throw new Error('Choose a preset .json, an Orca preset bundle (.orca_printer, .orca_filament, .zip) or a .3mf project');
+          const tmpDir = path.join(dataDir, 'imports');
+          fs.mkdirSync(tmpDir, { recursive: true });
+          const file = path.join(tmpDir, `${crypto.randomUUID()}${path.extname(name)}`);
+          try {
+            await saveUpload(req, file, 64 * 1024 * 1024);
+            return json(res, 200, await slicerCall('/profiles/import', { input: file, name, vendor: profile.vendor, machine: profile.machine }, 60000));
+          } finally {
+            fs.rmSync(file, { force: true });
+          }
+        }
       }
       return json(res, 404, { error: 'Not found' });
     } catch (err) {

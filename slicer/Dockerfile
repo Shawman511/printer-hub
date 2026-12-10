@@ -81,7 +81,7 @@ RUN for i in 1 2 3 4; do \
     && /opt/step2stl/step2stl /opt/step2stl/test.step /tmp/test.stl && rm /tmp/test.stl
 
 WORKDIR /app
-COPY colors.js options.js profiles.js project-fixture.js server.js selftest.js thumbnail.js ./
+COPY colors.js imports.js options.js profiles.js project-fixture.js server.js selftest.js thumbnail.js ./
 
 # Fail the build now if Orca can't actually slice for either printer, or a STEP part.
 RUN DATA_DIR=/tmp/selftest-data ORCA_HOME=/tmp/selftest-home node selftest.js \

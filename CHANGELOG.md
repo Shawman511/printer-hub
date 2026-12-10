@@ -3,6 +3,21 @@
 What changed in each version. The running version is shown under the name in
 the app's top bar.
 
+## Unreleased
+
+### Added
+- **Imported slicer profiles.** Settings → Slicer profiles takes print and
+  filament settings people share, or your own from OrcaSlicer: a preset
+  `.json`, an Orca preset bundle (`.orca_printer`, `.orca_filament`, `.zip`) or
+  a `.3mf` project. They show first in the Slice dialog, under **Imported**.
+  Each one builds on the printer's stock preset and keeps only what it
+  changes. Settings for another printer, printer presets and post-processing
+  scripts are left out, and the import says why. Admins import and remove them.
+  The page also links to profiles people share for each printer, such as
+  tuned Adventurer 5M packs, to download and import.
+- Files sliced with a preset whose name has no layer height are named with the
+  layer height they were sliced at, instead of `custom`.
+
 ## 0.22.3 — 2026-12-09
 
 ### Fixed

@@ -379,7 +379,7 @@ function showView() {
   // The old Totals page is now a tab of the job log.
   if (location.hash === '#totals') history.replaceState(null, '', '#jobs/items');
   const [view, arg] = (location.hash.slice(1) || 'printers').split('/');
-  const known = ['printers', 'control', 'library', 'jobs', 'timelapses', 'account', 'settings', 'users', 'storage'].includes(view) ? view : 'printers';
+  const known = ['printers', 'control', 'library', 'jobs', 'timelapses', 'account', 'settings', 'users', 'storage', 'profiles'].includes(view) ? view : 'printers';
   if (known === 'control') {
     // Printers arrive over SSE; open once the card exists.
     const id = decodeURIComponent(arg || '');
@@ -387,7 +387,7 @@ function showView() {
   } else {
     Control.close();
   }
-  const navFor = { control: 'printers', users: 'settings', storage: 'settings' }[known] || known;
+  const navFor = { control: 'printers', users: 'settings', storage: 'settings', profiles: 'settings' }[known] || known;
   document.querySelectorAll('.tabs a').forEach((a) => a.setAttribute('aria-current', a.dataset.view === navFor ? 'page' : 'false'));
   document.querySelectorAll('.view').forEach((el) => { el.hidden = !el.dataset.view.split(' ').includes(known); });
   if (known === 'jobs') Jobs.show(arg);
@@ -395,6 +395,7 @@ function showView() {
   if (known === 'account') Account.renderAccount();
   if (known === 'users') Account.renderUsers();
   if (known === 'storage') renderStorage();
+  if (known === 'profiles') Profiles.render();
   if (known === 'timelapses') Timelapses.render();
   if (known === 'settings') {
     Setup.render();

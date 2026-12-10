@@ -4,9 +4,17 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 class ProfileStore {
-  constructor(profilesDir) {
+  // userDir holds imported presets, laid out like Orca's: <vendor>/<kind>/*.json.
+  constructor(profilesDir, userDir = null) {
     this.dir = profilesDir;
+    this.userDir = userDir;
     this.byVendor = new Map(); // vendor -> { machine: Map, process: Map, filament: Map }
+  }
+
+  // Forgets what was read, after presets are imported or removed.
+  reload() {
+    this.byVendor.clear();
+    this.machineList = null;
   }
 
   vendor(name) {
@@ -20,6 +28,16 @@ class ProfileStore {
           const json = JSON.parse(fs.readFileSync(f, 'utf8'));
           if (json.name) sets[kind].set(json.name, json);
         } catch { /* skip unreadable */ }
+      }
+      // Imported presets, which never replace a stock one of the same name.
+      const mine = this.userDir && path.join(this.userDir, name, kind);
+      if (mine && fs.existsSync(mine)) {
+        for (const f of walk(mine)) {
+          try {
+            const json = JSON.parse(fs.readFileSync(f, 'utf8'));
+            if (json.name && !sets[kind].has(json.name)) sets[kind].set(json.name, { ...json, _user: true });
+          } catch { /* skip unreadable */ }
+        }
       }
     }
     // Generic parents (fdm_filament_pla etc.) live in the OrcaFilamentLibrary / BBL bundles too.
@@ -44,6 +62,7 @@ class ProfileStore {
     const parent = own.inherits ? this.resolve(vendor, kind, own.inherits, seen) : {};
     const merged = { ...parent, ...own };
     delete merged.inherits;
+    for (const key of Object.keys(merged)) if (key.startsWith('_')) delete merged[key];
     merged.name = own.name;
     // "system" makes the CLI use this name for compatible_printers checks;
     // a "User" preset would be looked up by its (now removed) inherits.
@@ -51,6 +70,51 @@ class ProfileStore {
     merged.instantiation = 'true';
     if (kind === 'machine') fixMachine(merged);
     return merged;
+  }
+
+  // A preset's name from the name or ID another slicer saved it under (Anycubic
+  // Slicer Next calls Orca's "0.20mm Standard @Anycubic Kobra X" by its ID,
+  // "0.20mm Standard @Anycubic Kobra X 0.4 nozzle"). Null if this vendor has none.
+  findName(vendor, kind, id) {
+    if (this.lookup(vendor, kind, id)) return this.lookup(vendor, kind, id).name;
+    const idKey = { process: 'print_settings_id', filament: 'filament_settings_id', machine: 'printer_settings_id' }[kind];
+    for (const v of [vendor, 'OrcaFilamentLibrary']) {
+      for (const [name, json] of this.vendor(v)[kind]) {
+        if (json.instantiation === 'true' && [].concat(json[idKey] ?? [], json.renamed_from ?? []).includes(id)) return name;
+      }
+    }
+    return null;
+  }
+
+  isStock(vendor, kind, name) {
+    const hit = this.lookup(vendor, kind, name);
+    return !!hit && !hit._user;
+  }
+
+  isImported(vendor, kind, name) {
+    return !!this.vendor(vendor)[kind].get(name)?._user;
+  }
+
+  // Imported presets of a vendor: [{ kind, name, inherits, source, at, machine }].
+  importedList(vendor) {
+    const out = [];
+    for (const kind of ['process', 'filament']) {
+      for (const [name, json] of this.vendor(vendor)[kind]) {
+        if (json._user) out.push({ kind, name, inherits: json.inherits || null, ...(json._imported || {}) });
+      }
+    }
+    return out.sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+  }
+
+  // The stock preset a printer starts with: 0.20mm Standard, or PLA (or the
+  // given filament type) for filaments.
+  defaultFor(vendor, kind, machineName, filamentType = null) {
+    const names = this.compatible(vendor, kind, machineName).filter((n) => !this.isImported(vendor, kind, n));
+    if (kind === 'process') return names.find((n) => /^0\.20mm Standard/.test(n)) || names[0] || null;
+    const type = String(filamentType || 'PLA');
+    const typeOf = (n) => { try { return [].concat(this.resolve(vendor, 'filament', n).filament_type ?? [])[0]; } catch { return null; } };
+    const ofType = names.filter((n) => typeOf(n) === type);
+    return ofType.find((n) => /^Generic\b/.test(n)) || ofType.find((n) => !/silk|matte|glow|high speed|\+|cf/i.test(n)) || ofType[0] || names[0] || null;
   }
 
   // The plate type the GUI would pick: the printer model's default_bed_type.
