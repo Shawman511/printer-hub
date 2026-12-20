@@ -58,7 +58,7 @@ jobs:
           base=$(jq -n --argjson p "$prof" '{vendor:"Anycubic", machine:"Anycubic Kobra X 0.4 nozzle", process:$p.defaults.process, filament:$p.defaults.filament, options:{infill:15, supports:"off", walls:2}}')
           cube=$(curl -s -X POST localhost:8080/slice -d "$(echo "$base" | jq '. + {inputs:[{input:"/data/models/cube.stl", copies:3}]}')"); echo "cubes: $cube"
           echo "$cube" | jq -e '.copies == 3 and .models == 1'
-          one=$(curl -s -X POST localhost:8080/slice -d "$(echo "$base" | jq '. + {inputs:[{input:"/data/models/to220.step", copies:2}]}')"); echo "to220 upright: $one"
+          # The TO-220 needs auto-orient: upright, its legs alone are too thin to slice.
           res=$(curl -s -X POST localhost:8080/slice -d "$(echo "$base" | jq '. + {orient:true, inputs:[{input:"/data/models/cube.stl", copies:3}, {input:"/data/models/to220.step", copies:2}]}')"); echo "mixed: $res"
           echo "$res" | jq -e '.error' >/dev/null && docker logs slicer 2>&1 | tail -45
           echo "$res" | jq -e --argjson c "$(echo "$cube" | jq .stats.grams)" '.copies == 5 and .models == 2 and .stats.layers > 10 and .stats.grams > $c'
