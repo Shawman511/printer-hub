@@ -457,6 +457,16 @@ select.small { padding: 4px 8px; font-size: 13px; max-width: 150px; }
 .sd-fields select, .sd-fields input[type="number"] { width: 100%; }
 .sd-fields input[type="range"] { width: 100%; accent-color: var(--accent); padding: 0; border: 0; }
 .sd-infill-val { color: var(--text); margin-left: 4px; }
+.sd-plate { display: flex; flex-direction: column; gap: 8px; }
+.sd-plate[hidden] { display: none; }
+.sd-plate .pd-section { margin: 0; }
+.sd-plate-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sd-plate-list:empty { display: none; }
+.sd-plate-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px auto; gap: 8px; align-items: center; }
+.sd-plate-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.sd-fields .sd-plate-row input[type="number"] { width: 72px; }
+.sd-plate-total { margin: 0; }
+.sd-plate-total.err { color: var(--danger); }
 .sd-status { padding: 12px 14px; border-radius: var(--r); background: var(--surface-2); font-size: 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .sd-status.ok { background: color-mix(in srgb, var(--ok) 12%, var(--surface)); }
 .sd-status.bad { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); color: var(--danger); }
