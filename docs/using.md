@@ -129,7 +129,11 @@ printer must be idle to receive files.
     same tolerances as Orca's desktop app), since Orca's CLI can't read STEP.
 
   **Basics** has copies on the plate (they're auto-arranged), infill, walls,
-  supports (off, normal or tree), brim and auto-orient. More settings are on
+  supports (off, normal or tree), brim and auto-orient. **Also on this plate**
+  adds other models from the library, each with its own copies: a pegboard and
+  its clips, say. Everything is arranged together and sliced into one file,
+  named after the models (`pegboard+clip_…`), up to 16 models and 64 objects.
+  The settings apply to the whole plate. More settings are on
   their own tabs, and a number on a tab shows how many you've changed. Anything
   left blank uses what the Quality preset says, and **Reset to preset** clears
   them all:
@@ -189,7 +193,9 @@ printer must be idle to receive files.
 - **Slicer projects:** a `.3mf` saved by Anycubic Slicer Next, Bambu Studio or
   Orca keeps its colors and which part uses which. The dialog shows them instead
   of a filament choice, and each uses the same material's profile for this printer.
-  Copies stay at 1, as the plate prints as it was saved.
+  Copies stay at 1, as the plate prints as it was saved. A one-color project
+  can share a plate with other models, and then uses the filament you pick; a
+  multi-color one prints on its own.
 - **Checking colors:** when a file uses two or more colors, the print dialog lists
   each with the slot it'll print from, warns if a slot looks wrong, and needs a
   tick before printing. Filament is charged to the slots you choose.

@@ -755,6 +755,59 @@ const Files = (() => {
     const MORE = { strength: ['infillPattern', 'topLayers', 'bottomLayers'], surface: ['seam', 'ironing', 'fuzzySkin'], support: ['supportAngle', 'supportWhere', 'brimWidth', 'skirtLoops'] };
     for (const key of Object.values(MORE).flat()) f[key].value = lastSlice.more?.[key] ?? '';
     f.vase.checked = false;
+
+    // Other library models sliced onto the same plate, each with its copies.
+    let extras = [];
+    let projectColors = [];
+    const plateBox = dlg.querySelector('.sd-plate');
+    const projectBox = dlg.querySelector('.sd-project');
+    const filamentPick = dlg.querySelector('.sd-filament-pick');
+    const plateTotal = () => (Number(f.copies.value) || 1) + extras.reduce((n, e) => n + e.copies, 0);
+    // A multi-color project prints its plate as saved; a one-color one can share.
+    const applyProject = () => {
+      const keep = projectColors.length > 1 || (projectColors.length === 1 && !extras.length);
+      projectBox.hidden = !keep;
+      filamentPick.hidden = keep;
+      if (keep) f.copies.value = 1;
+      plateBox.hidden = projectColors.length > 1;
+    };
+    const renderPlate = () => {
+      const list = plateBox.querySelector('.sd-plate-list');
+      list.replaceChildren(...extras.map((e) => {
+        const li = document.createElement('li');
+        li.className = 'sd-plate-row';
+        const name = Object.assign(document.createElement('span'), { className: 'sd-plate-name', textContent: e.name, title: e.name });
+        const copies = Object.assign(document.createElement('input'), { type: 'number', min: 1, max: 64, value: e.copies, className: 'ctl-num' });
+        copies.setAttribute('aria-label', `Copies of ${e.name}`);
+        copies.oninput = () => { e.copies = Math.max(1, Math.min(64, Math.round(Number(copies.value) || 1))); showTotal(); };
+        const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'btn small ghost', textContent: '✕', title: 'Remove from the plate' });
+        remove.setAttribute('aria-label', `Remove ${e.name} from the plate`);
+        remove.onclick = () => { extras = extras.filter((x) => x !== e); renderPlate(); f.onchange?.(); };
+        li.append(name, copies, remove);
+        return li;
+      }));
+      const choices = library
+        .filter((i) => i.kind === 'model' && i.id !== model.id && !extras.some((e) => e.id === i.id))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      f.addModel.replaceChildren(new Option(choices.length ? 'Choose from the library…' : 'No other models in the library', ''), ...choices.map((i) => new Option(i.name, i.id)));
+      f.addModel.disabled = !choices.length || extras.length >= 15;
+      applyProject();
+      showTotal();
+    };
+    const showTotal = () => {
+      const total = dlg.querySelector('.sd-plate-total');
+      total.hidden = !extras.length;
+      total.textContent = `${extras.length + 1} models, ${plateTotal()} objects in all. They're arranged on the plate automatically.`;
+      total.classList.toggle('err', plateTotal() > 64);
+    };
+    f.addModel.onchange = () => {
+      const item = library.find((i) => i.id === f.addModel.value);
+      if (item) extras.push({ id: item.id, name: item.name, copies: 1 });
+      renderPlate();
+    };
+    f.copies.addEventListener('input', showTotal);
+    renderPlate();
+
     const tabs = [...dlg.querySelectorAll('[data-sd-tab]')];
     const showTab = (name) => {
       tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.sdTab === name)));
@@ -780,6 +833,8 @@ const Files = (() => {
         f.supportWhere.disabled = f.supports.value === 'off';
       }
       f.brimWidth.disabled = !f.brim.checked;
+      f.addModel.disabled = vase || extras.length >= 15 || f.addModel.options.length < 2;
+      plateBox.querySelectorAll('.sd-plate-row :is(input, button)').forEach((el) => { el.disabled = vase; });
       dlg.querySelector('.sd-vase-note').hidden = !vase;
       reset.hidden = !Object.values(MORE).flat().some((key) => f[key].value !== '') && !vase;
     };
@@ -826,11 +881,6 @@ const Files = (() => {
     await loadProfiles();
 
     // A slicer project brings its own colors, so there's no one filament to pick.
-    const box = dlg.querySelector('.sd-project');
-    const pick = dlg.querySelector('.sd-filament-pick');
-    box.hidden = true;
-    pick.hidden = false;
-    let projectColors = [];
     if (/\.3mf$/i.test(model.name)) {
       projectColors = await api(`/api/library/${enc(model.id)}/project`).catch(() => []);
       if (projectColors.length) {
@@ -841,10 +891,8 @@ const Files = (() => {
           el.append(dot, `${c.index + 1} · ${c.type || 'Filament'}`);
           return el;
         }));
-        box.hidden = false;
-        pick.hidden = true;
-        f.copies.value = 1;
         f.vase.checked = false;
+        renderPlate();
         syncMore();
       }
     }
@@ -858,6 +906,7 @@ const Files = (() => {
         filament: f.filament.value,
         bedType: f.bedType.value || undefined,
         copies: f.vase.checked ? 1 : Number(f.copies.value) || 1,
+        extras: f.vase.checked ? [] : extras.map(({ id, copies }) => ({ id, copies })),
         orient: f.orient.checked,
         options: {
           infill: Number(f.infill.value),
@@ -887,7 +936,9 @@ const Files = (() => {
       status.hidden = false;
       status.className = 'sd-status';
       showTab('basics');
-      status.textContent = `Slicing ${body.copies > 1 ? `${body.copies} copies ` : ''}for ${printerName(printerId)}. Large models can take a few minutes.`;
+      const objects = body.copies + body.extras.reduce((n, e) => n + e.copies, 0);
+      const what = body.extras.length ? `${body.extras.length + 1} models (${objects} objects) ` : body.copies > 1 ? `${body.copies} copies ` : '';
+      status.textContent = `Slicing ${what}for ${printerName(printerId)}. Large models can take a few minutes.`;
       try {
         const item = await api(`/api/library/${enc(model.id)}/slice`, { body });
         dlg.querySelector('.sd-fields').hidden = true;
@@ -895,7 +946,7 @@ const Files = (() => {
         status.className = 'sd-status ok';
         status.replaceChildren(
           Object.assign(document.createElement('strong'), { textContent: 'Sliced' }),
-          document.createTextNode(` ${[item.estimate, item.grams && `${Math.round(item.grams)} g`, `${item.copies} ${item.copies === 1 ? 'copy' : 'copies'}`, item.colors?.length > 1 && `${item.colors.length} colors`].filter(Boolean).join(' · ')}`),
+          document.createTextNode(` ${[item.estimate, item.grams && `${Math.round(item.grams)} g`, item.plate ? `${item.plate.length} models, ${item.copies} objects` : `${item.copies} ${item.copies === 1 ? 'copy' : 'copies'}`, item.colors?.length > 1 && `${item.colors.length} colors`].filter(Boolean).join(' · ')}`),
           Object.assign(document.createElement('span'), { className: 'lib-sub', textContent: [item.bedTemp != null && `Bed ${item.bedTemp}°C`, item.nozzleTemp && `nozzle ${item.nozzleTemp}°C`, item.bedType].filter(Boolean).join(' · ') }),
           Object.assign(document.createElement('span'), { className: 'lib-sub', textContent: item.name }),
         );

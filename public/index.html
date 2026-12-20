@@ -435,6 +435,14 @@
           <label>Copies on the plate <input name="copies" type="number" min="1" max="64" value="1"></label>
           <label>Infill <span class="sd-infill-val"></span><input name="infill" type="range" min="0" max="100" step="5" value="15"></label>
         </div>
+        <div class="sd-plate">
+          <p class="pd-section">Also on this plate</p>
+          <ul class="sd-plate-list"></ul>
+          <label class="sd-plate-add">Add a model
+            <select name="addModel"><option value="">Choose from the library…</option></select>
+          </label>
+          <p class="dlg-hint sd-plate-total" hidden></p>
+        </div>
         <div class="form-row">
           <label>Supports
             <select name="supports">
