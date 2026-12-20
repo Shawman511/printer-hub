@@ -3,7 +3,7 @@
 What changed in each version. The running version is shown under the name in
 the app's top bar.
 
-## Unreleased
+## 0.24.0 — 2026-12-19
 
 ### Added
 - **Several models on one plate.** The slice dialog has **Also on this plate**:

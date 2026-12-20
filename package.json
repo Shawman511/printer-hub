@@ -1,7 +1,7 @@
 {
   "name": "printer-hub",
-  "version": "0.23.0",
-  "released": "2026-12-10",
+  "version": "0.24.0",
+  "released": "2026-12-19",
   "description": "Self-hosted dashboard, control panel, slicer and job log for FlashForge Adventurer 5M and Anycubic Kobra X printers",
   "keywords": [
     "3d-printing",
