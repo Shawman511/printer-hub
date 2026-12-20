@@ -3,6 +3,15 @@
 What changed in each version. The running version is shown under the name in
 the app's top bar.
 
+## Unreleased
+
+### Added
+- **Several models on one plate.** The slice dialog has **Also on this plate**:
+  add other models from the library, each with its own copies, and they're
+  arranged and sliced together into one file. Up to 16 models and 64 objects.
+  A one-color slicer project can share the plate; multi-color projects and
+  vase mode still print one model at a time.
+
 ## 0.23.0 — 2026-12-10
 
 ### Added
