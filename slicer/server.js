@@ -205,6 +205,8 @@ async function slice(req) {
     for (const file of converted) fs.rmSync(file, { force: true });
     const gcode = fs.readdirSync(dir).filter((n) => n.endsWith('.gcode')).sort()[0];
     if (!gcode) {
+      // The reply carries only a summary; the full reason goes to the log.
+      console.warn(`Slice ${id} failed (${signal || `exit ${code}`}). OrcaSlicer said:\n${out.split('\n').slice(-40).join('\n')}`);
       const reason = out.split('\n').map((l) => l.trim()).filter((l) => /error|invalid|not in range|fail|outside|collid|empty|unknown file|can not be parsed/i.test(l)).slice(-4).join(' · ');
       const hint = req.options?.vase ? ' Vase mode needs a model that is one solid part.' : '';
       throw new Error(`Slicing failed (${signal || `exit ${code}`})${reason ? `: ${reason}` : ''}.${hint}`);
