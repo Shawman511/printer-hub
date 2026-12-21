@@ -3,7 +3,7 @@
 What changed in each version. The running version is shown under the name in
 the app's top bar.
 
-## Unreleased
+## 0.25.0 — 2026-12-21
 
 ### Added
 - **Home Assistant.** Set `HA_MQTT_URL` (and the broker's username and
