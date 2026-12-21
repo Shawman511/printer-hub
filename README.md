@@ -36,6 +36,7 @@ on one page you can open from any browser or phone.
 - **Timelapses:** every print recorded from the camera as a short video, cropped to the build plate. Klipper and OctoPrint printers' own timelapses show up too
 - **Job log:** every print recorded automatically, which printer made it, totals per item and CSV export
 - **Accounts:** admin, operator and watch-only viewer roles
+- **Home Assistant:** each printer shows up as a device over MQTT, with status, progress, temperatures and time left. Off until you turn it on
 
 ## Install in one minute
 
@@ -198,6 +199,7 @@ FFmpeg for timelapses. Slicing needs OrcaSlicer as well. See the
 | [Installation](docs/installation.md) | All install options, Raspberry Pi, updating, backups, HTTPS, settings |
 | [Printers](docs/printers.md) | What to enter for each printer type, and what each supports |
 | [Using Printer Hub](docs/using.md) | Control panel, filament rolls, library, slicing, job log |
+| [Home Assistant](docs/home-assistant.md) | Printers as Home Assistant devices over MQTT, optional pause/resume/cancel buttons |
 | [Users and security](docs/users-and-security.md) | Accounts and roles, sessions, password reset |
 | [Troubleshooting](docs/troubleshooting.md) | Printers that won't connect, cameras, slicing, Docker |
 | [Development](docs/development.md) | Running from source, tests, adding a printer type, releases |

@@ -3,6 +3,18 @@
 What changed in each version. The running version is shown under the name in
 the app's top bar.
 
+## Unreleased
+
+### Added
+- **Home Assistant.** Set `HA_MQTT_URL` (and the broker's username and
+  password) and each printer appears in Home Assistant as a device through MQTT
+  discovery: online, status, progress, current file, time remaining, and nozzle
+  and bed temperatures and targets, plus chamber temperature and layers where
+  the printer reports them. It publishes from the dashboard's own updates, only
+  when something changes, and the entities go unavailable when the hub stops.
+  Pause, resume and cancel buttons are a separate opt-in
+  (`HA_MQTT_CONTROLS=true`). See [Home Assistant](docs/home-assistant.md).
+
 ## 0.24.0 — 2026-12-19
 
 ### Added

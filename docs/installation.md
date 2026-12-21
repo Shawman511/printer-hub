@@ -239,6 +239,7 @@ Environment variables for the `printer-hub` container:
 | `HUB_RESET_PASSWORD` | | A username: sets a new random password for it at startup (shown in the log). Remove afterwards |
 | `PORT` | `3000` | Port inside the container |
 | `DATA_DIR` | `/data` | Where data is stored |
+| `HA_MQTT_URL` and other `HA_*` | | Home Assistant over MQTT, off by default. See [Home Assistant](home-assistant.md) |
 
 Printers themselves are set up in the app. For scripted setups, mount a JSON
 file and point `CONFIG_PATH` at it. Printers listed there are imported once, on
