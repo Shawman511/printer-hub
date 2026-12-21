@@ -16,6 +16,14 @@ services:
     environment:
       SLICER_URL: http://slicer:8080
       TZ: ${TZ:-UTC}
+      # Home Assistant over MQTT, off unless HA_MQTT_URL is set (docs/home-assistant.md).
+      HA_MQTT_URL: ${HA_MQTT_URL:-}
+      HA_MQTT_USERNAME: ${HA_MQTT_USERNAME:-}
+      HA_MQTT_PASSWORD: ${HA_MQTT_PASSWORD:-}
+      HA_DISCOVERY_PREFIX: ${HA_DISCOVERY_PREFIX:-homeassistant}
+      HA_MQTT_TOPIC: ${HA_MQTT_TOPIC:-printer-hub}
+      HA_MQTT_CONTROLS: ${HA_MQTT_CONTROLS:-false}
+      HA_HUB_URL: ${HA_HUB_URL:-}
     volumes:
       - printer-hub-data:/data
 

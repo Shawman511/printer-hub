@@ -17,6 +17,7 @@ const { Library, folderPath, projectFilaments } = require('./lib/library');
 const { checkFile } = require('./lib/compat');
 const { SpoolStore } = require('./lib/spools');
 const { AuthStore, allowed } = require('./lib/auth');
+const { HomeAssistantBridge, configFromEnv: haConfigFromEnv } = require('./lib/homeassistant');
 const { version: HUB_VERSION, released: HUB_RELEASED } = require('./package.json');
 
 // Printer types offered in Settings → Printers, in that order.
@@ -79,7 +80,27 @@ const snapshot = () => [...printers.values()].map((p) => view(p.state));
 const broadcast = (event, data) => {
   const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const res of clients.keys()) res.write(msg);
+  // Home Assistant gets the same printer updates as the browser (lib/homeassistant.js).
+  if (homeAssistant && event === 'printer') homeAssistant.update(data);
+  else if (homeAssistant && event === 'printers') homeAssistant.sync(data);
 };
+// Off unless HA_MQTT_URL is set. Started once the server is listening.
+const haConfig = haConfigFromEnv();
+const homeAssistant = haConfig && new HomeAssistantBridge({
+  ...haConfig,
+  // Only reached with HA_MQTT_CONTROLS=true; the same commands as the dashboard's buttons.
+  command: (id, action) => {
+    const p = printers.get(id);
+    if (!p) throw new Error('Printer not found');
+    return ACTIONS[action](p, {});
+  },
+  // The printer's own snapshot URL, when it needs no password, so Home Assistant can show the camera.
+  extras: (id) => {
+    let src = null;
+    try { src = printers.get(id)?.snapshotSource(); } catch { /* no camera */ }
+    return { snapshot_url: src?.url && !src.headers ? src.url : null };
+  },
+});
 // Signing out (or being removed) ends that session's live stream right away.
 auth.on('revoked', (ids) => {
   for (const [res, sid] of clients) if (ids.includes(sid)) { res.end(); clients.delete(res); }
@@ -927,6 +948,7 @@ server.listen(port, async () => {
 *** First run: open the hub and create the admin account with setup code ${auth.issueSetupCode()}
 `);
   started = true;
+  homeAssistant?.start();
   if (!printers.size) console.log('No printers yet: add them in the hub under Settings → Printers.');
   for (const p of printers.values()) {
     console.log(`  - ${p.state.name} (${p.cfg.type}${p.cfg.host ? ' @ ' + p.cfg.host : ''})`);
@@ -935,6 +957,7 @@ server.listen(port, async () => {
 });
 
 process.on('SIGINT', async () => {
+  await homeAssistant?.stop().catch(() => {});
   await Promise.all([...printers.values()].map((p) => p.stop()));
   process.exit(0);
 });
