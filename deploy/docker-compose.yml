@@ -24,6 +24,7 @@ services:
       HA_MQTT_TOPIC: ${HA_MQTT_TOPIC:-printer-hub}
       HA_MQTT_CONTROLS: ${HA_MQTT_CONTROLS:-false}
       HA_HUB_URL: ${HA_HUB_URL:-}
+      HA_CAMERA_TOKEN: ${HA_CAMERA_TOKEN:-}
     volumes:
       - printer-hub-data:/data
 

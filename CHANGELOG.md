@@ -3,6 +3,22 @@
 What changed in each version. The running version is shown under the name in
 the app's top bar.
 
+## Unreleased
+
+### Added
+- **Printer cameras in Home Assistant.** Set `HA_CAMERA_TOKEN` (and
+  `HA_HUB_URL`) and each printer gets a live MJPEG stream and a still picture
+  at `/api/ha/camera/<id>/stream` and `/snapshot`, opened with `?token=`
+  instead of a sign-in. The token opens only these two. FLV and RTSP cameras,
+  such as the Kobra X's, are converted to MJPEG with FFmpeg, one per printer
+  however many are watching. The addresses are sent to Home Assistant as
+  `stream_url` and `snapshot_url` on each printer's Status entity, ready for
+  the MJPEG IP Camera integration. See [Home Assistant](docs/home-assistant.md#cameras).
+
+### Fixed
+- A Home Assistant test that could fail when the broker was slow to store the
+  hub's `online` status.
+
 ## 0.25.0 — 2026-12-21
 
 ### Added

@@ -36,7 +36,7 @@ on one page you can open from any browser or phone.
 - **Timelapses:** every print recorded from the camera as a short video, cropped to the build plate. Klipper and OctoPrint printers' own timelapses show up too
 - **Job log:** every print recorded automatically, which printer made it, totals per item and CSV export
 - **Accounts:** admin, operator and watch-only viewer roles
-- **Home Assistant:** each printer shows up as a device over MQTT, with status, progress, temperatures and time left. Off until you turn it on
+- **Home Assistant:** each printer shows up as a device over MQTT, with status, progress, temperatures, time left and live cameras. Off until you turn it on
 
 ## Install in one minute
 
