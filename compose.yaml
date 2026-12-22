@@ -20,6 +20,7 @@ services:
       HA_MQTT_TOPIC: ${HA_MQTT_TOPIC:-printer-hub}
       HA_MQTT_CONTROLS: ${HA_MQTT_CONTROLS:-false}
       HA_HUB_URL: ${HA_HUB_URL:-}
+      HA_CAMERA_TOKEN: ${HA_CAMERA_TOKEN:-}
       # Printers are set up in the hub (Settings → Printers). These are only read
       # once, to import printers from installs before v0.11; leave them unset.
       AD5M_HOST: ${AD5M_HOST:-}
