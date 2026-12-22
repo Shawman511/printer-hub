@@ -3,7 +3,7 @@
 What changed in each version. The running version is shown under the name in
 the app's top bar.
 
-## Unreleased
+## 0.26.0 — 2026-12-22
 
 ### Added
 - **Printer cameras in Home Assistant.** Set `HA_CAMERA_TOKEN` (and
