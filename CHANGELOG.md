@@ -3,7 +3,7 @@
 What changed in each version. The running version is shown under the name in
 the app's top bar.
 
-## Unreleased
+## 0.27.0 — 2026-12-28
 
 ### Added
 - **Bed-clear check when starting a print.** On a printer that still shows a
