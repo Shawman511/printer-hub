@@ -252,7 +252,15 @@ class FlashForgeDriver extends PrinterDriver {
   // Dismisses the "print complete / clear the platform" prompt (also on the
   // printer's screen) and returns it to ready.
   async clear() {
-    if (this.mode === 'http') await this.httpControl('stateCtrl_cmd', { action: 'setClearPlatform' });
+    if (this.mode !== 'http') return;
+    await this.httpControl('stateCtrl_cmd', { action: 'setClearPlatform' });
+    // The printer takes a moment to leave "completed"; a print sent before then
+    // is refused. Wait up to 10 s for it to report ready.
+    for (const end = Date.now() + 10000; Date.now() < end;) {
+      const { detail } = await this.post('/detail').catch(() => ({}));
+      if (detail?.status === 'ready') return;
+      await new Promise((r) => setTimeout(r, 500));
+    }
   }
 
   async setLight(on) {

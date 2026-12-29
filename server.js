@@ -607,16 +607,18 @@ const ACTIONS = {
     // waits on it), as the Clear button does.
     const finished = view(p.state).status === 'completed';
     if (finished && body.bedClear !== true) throw new Error('The last print may still be on the bed. Confirm the bed is clear to start.');
+    if (finished && p.state.capabilities?.files === false) throw new Error('This printer can’t start prints from the hub');
     return (async () => {
-      if (finished) {
-        await p.clear();
-        cleared.set(p.state.id, p.state.job?.file || '');
-      }
+      const lastFile = p.state.job?.file || '';
+      if (finished) await p.clear();
       // Remember grams per slot for this start so the job can charge the right rolls.
       const opts = await p.printOptions(String(body.file)).catch(() => null);
       const perSlot = withLibraryGrams(String(body.file), opts?.colors)?.map((c) => ({ slot: body.mapping?.[c.index] != null ? Number(body.mapping[c.index]) : c.slot, grams: c.grams || 0 })) ?? null;
       p.hubStart = { file: String(body.file), at: Date.now(), perSlot };
-      return p.startPrint(String(body.file), { mapping: body.mapping, autoLevel: body.autoLevel });
+      const started = await p.startPrint(String(body.file), { mapping: body.mapping, autoLevel: body.autoLevel });
+      // Only once it has started: if the start fails, the card keeps showing Done.
+      if (finished) cleared.set(p.state.id, lastFile);
+      return started;
     })();
   },
 };

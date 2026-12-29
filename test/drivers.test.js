@@ -190,9 +190,15 @@ test('FlashForge: Clear sends setClearPlatform (needs the check code)', async ()
   const { FlashForgeDriver } = require('../drivers/flashforge');
   const http = new FlashForgeDriver({ id: 'ff', host: '127.0.0.1', serialNumber: 'SN1', checkCode: 'abc' });
   const sent = [];
-  http.post = async (path, body) => { sent.push({ path, body }); return { code: 0 }; };
+  // The printer still reports completed for a moment after the clear; clear() waits for ready.
+  const states = ['completed', 'ready'];
+  http.post = async (path, body) => { sent.push({ path, body }); return path === '/detail' ? { code: 0, detail: { status: states.shift() } } : { code: 0 }; };
   await http.clear();
-  assert.deepEqual(sent, [{ path: '/control', body: { payload: { cmd: 'stateCtrl_cmd', args: { action: 'setClearPlatform' } } } }]);
+  assert.deepEqual(sent, [
+    { path: '/control', body: { payload: { cmd: 'stateCtrl_cmd', args: { action: 'setClearPlatform' } } } },
+    { path: '/detail', body: undefined },
+    { path: '/detail', body: undefined },
+  ]);
 
   const tcp = new FlashForgeDriver({ id: 'ff2', host: '127.0.0.1' }); // no check code: the hub clears it on its own
   tcp.post = async () => { throw new Error('should not be called'); };
