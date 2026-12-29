@@ -132,7 +132,11 @@ printer must be idle to receive files.
     same tolerances as Orca's desktop app), since Orca's CLI can't read STEP.
 
   **Basics** has copies on the plate (they're auto-arranged), infill, walls,
-  supports (off, normal or tree), brim and auto-orient. More settings are on
+  supports (off, normal or tree), brim and auto-orient. **Also on this plate**
+  adds other models from the library, each with its own copies: a pegboard and
+  its clips, say. Everything is arranged together and sliced into one file,
+  named after the models (`pegboard+clip_…`), up to 16 models and 64 objects.
+  The settings apply to the whole plate. More settings are on
   their own tabs, and a number on a tab shows how many you've changed. Anything
   left blank uses what the Quality preset says, and **Reset to preset** clears
   them all:
@@ -143,6 +147,32 @@ printer must be idle to receive files.
     start on the model or only from the build plate, brim width and skirt loops.
 
   The dialog remembers your last choices, except vase mode.
+- **Imported slicer profiles** (Settings → Slicer profiles, admins): add print
+  and filament settings someone shared, or your own from OrcaSlicer, for one
+  printer. They appear first in the Slice dialog's Quality and Filament lists,
+  under **Imported**, for everyone. Upload any of:
+  - a preset `.json` from OrcaSlicer's user folder (`user/default/process` or
+    `user/default/filament`);
+  - a bundle from OrcaSlicer's **File → Export → Export Preset Bundle**
+    (`.orca_printer`, `.orca_filament`, or a `.zip` of presets);
+  - a `.3mf` project: the print and filament settings it changed from the
+    stock presets become presets of their own.
+
+  Each imported preset builds on the stock preset it was made from and keeps
+  only what it changes, so it always slices with a complete set of settings.
+  Presets saved by Anycubic Slicer Next or ElegooSlicer find Orca's stock preset
+  by its ID. The import says what it added and what it left out, and why:
+  settings made for a different printer, printer presets (the printer's own
+  settings stay stock), and presets that only use a stock one. Post-processing
+  scripts are never imported. A preset with the same name as a stock one gets
+  `(imported)` added; importing a preset again replaces it. Imported presets
+  live on the data volume (`slicer-profiles/`), so they stay through updates.
+
+  **Where to find profiles** on the same page links to profiles people share
+  for the chosen printer, such as tuned Adventurer 5M packs. The hub links to
+  them rather than shipping copies, as each stays under its author's terms:
+  download one, check its temperatures and speeds suit your filament, and
+  import it.
 - The result lands in Print files, linked to its model. Slicing a model again with
   different settings adds a new file ending in `_v2`, `_v3` and so on, and the
   earlier ones stay. Hover a file to see what it was sliced with. All versions
@@ -166,7 +196,9 @@ printer must be idle to receive files.
 - **Slicer projects:** a `.3mf` saved by Anycubic Slicer Next, Bambu Studio or
   Orca keeps its colors and which part uses which. The dialog shows them instead
   of a filament choice, and each uses the same material's profile for this printer.
-  Copies stay at 1, as the plate prints as it was saved.
+  Copies stay at 1, as the plate prints as it was saved. A one-color project
+  can share a plate with other models, and then uses the filament you pick; a
+  multi-color one prints on its own.
 - **Checking colors:** when a file uses two or more colors, the print dialog lists
   each with the slot it'll print from, warns if a slot looks wrong, and needs a
   tick before printing. Filament is charged to the slots you choose.

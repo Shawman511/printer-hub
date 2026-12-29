@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const http = require('node:http');
 const https = require('node:https');
 const { FlashForgeDriver } = require('./drivers/flashforge');
@@ -16,6 +17,8 @@ const { Library, folderPath, projectFilaments } = require('./lib/library');
 const { checkFile } = require('./lib/compat');
 const { SpoolStore } = require('./lib/spools');
 const { AuthStore, allowed } = require('./lib/auth');
+const { HomeAssistantBridge, configFromEnv: haConfigFromEnv } = require('./lib/homeassistant');
+const { MjpegRelay, cameraTokenFromEnv, tokenMatches, redactToken, needsTranscode } = require('./lib/camera');
 const { version: HUB_VERSION, released: HUB_RELEASED } = require('./package.json');
 
 // Printer types offered in Settings → Printers, in that order.
@@ -78,7 +81,42 @@ const snapshot = () => [...printers.values()].map((p) => view(p.state));
 const broadcast = (event, data) => {
   const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const res of clients.keys()) res.write(msg);
+  // Home Assistant gets the same printer updates as the browser (lib/homeassistant.js).
+  if (homeAssistant && event === 'printer') homeAssistant.update(data);
+  else if (homeAssistant && event === 'printers') homeAssistant.sync(data);
 };
+// Off unless HA_MQTT_URL is set. Started once the server is listening.
+const haConfig = haConfigFromEnv();
+// Camera links for Home Assistant, off unless HA_CAMERA_TOKEN is set (lib/camera.js).
+const CAMERA_TOKEN = cameraTokenFromEnv();
+const cameraRelay = new MjpegRelay();
+if (CAMERA_TOKEN && haConfig && !haConfig.hubUrl) console.warn('HA_CAMERA_TOKEN is set but HA_HUB_URL isn’t: camera links can’t be sent to Home Assistant without the hub’s address');
+// Absolute camera URLs for a printer, when camera links are on and the hub's address is known.
+function cameraLinks(id) {
+  if (!CAMERA_TOKEN || !haConfig?.hubUrl) return null;
+  const base = `${haConfig.hubUrl}/api/ha/camera/${encodeURIComponent(id)}`;
+  const t = `token=${encodeURIComponent(CAMERA_TOKEN)}`;
+  return { stream_url: `${base}/stream?${t}`, snapshot_url: `${base}/snapshot?${t}` };
+}
+const homeAssistant = haConfig && new HomeAssistantBridge({
+  ...haConfig,
+  // Only reached with HA_MQTT_CONTROLS=true; the same commands as the dashboard's buttons.
+  command: (id, action) => {
+    const p = printers.get(id);
+    if (!p) throw new Error('Printer not found');
+    return ACTIONS[action](p, {});
+  },
+  // Camera URLs for Home Assistant: the hub's token links when HA_CAMERA_TOKEN is
+  // set, else the printer's own snapshot URL when it needs no password.
+  extras: (id) => {
+    const p = printers.get(id);
+    const links = p?.state.camera && cameraLinks(id);
+    if (links) return links;
+    let src = null;
+    try { src = printers.get(id)?.snapshotSource(); } catch { /* no camera */ }
+    return { snapshot_url: src?.url && !src.headers ? src.url : null };
+  },
+});
 // Signing out (or being removed) ends that session's live stream right away.
 auth.on('revoked', (ids) => {
   for (const [res, sid] of clients) if (ids.includes(sid)) { res.end(); clients.delete(res); }
@@ -277,30 +315,64 @@ async function slicerHealth() {
 
 const tag = (s) => String(s).replace(/[^A-Za-z0-9.+-]+/g, '_').replace(/^_+|_+$/g, '');
 
+const clampCopies = (n) => Math.max(1, Math.min(64, Math.round(Number(n) || 1)));
+
+// The models on the plate: the one being sliced, then any others from the
+// library added to the same plate (body.extras: [{ id, copies }]).
+function plateItems(item, body) {
+  const extras = Array.isArray(body.extras) ? body.extras : [];
+  if (extras.length > 15) throw new Error('At most 16 different models fit in one slice.');
+  const plate = [{ item, copies: clampCopies(body.copies) }];
+  for (const e of extras) {
+    const other = library.get(String(e?.id || ''));
+    if (other.kind !== 'model') throw new Error(`${other.name} is a print file, not a model`);
+    const same = plate.find((p) => p.item.id === other.id);
+    if (same) { same.copies = clampCopies(same.copies + clampCopies(e.copies)); continue; }
+    plate.push({ item: other, copies: clampCopies(e.copies) });
+  }
+  if (plate.length > 1) {
+    // A one-color project is just a model here; several colors need the plate as saved.
+    const project = plate.find((p) => /\.3mf$/i.test(p.item.name) && projectFilaments(library.filePath(p.item)).length > 1);
+    if (project) throw new Error(`${project.item.name} is a multi-color project, so it can't share a plate. Slice it on its own.`);
+  }
+  const total = plate.reduce((n, p) => n + p.copies, 0);
+  if (total > 64) throw new Error(`That's ${total} objects. At most 64 fit on one plate.`);
+  return { plate, total };
+}
+
+// "benchy+cube+clip", or "benchy+cube+3more" for longer plates.
+function plateName(plate) {
+  const names = plate.map((p) => tag(p.item.name.replace(/\.[^.]+$/, '')));
+  return names.length <= 3 ? names.join('+') : `${names.slice(0, 2).join('+')}+${names.length - 2}more`;
+}
+
 async function sliceModel(item, printer, body) {
   const profile = slicerProfileFor(printer);
   if (!profile) throw new Error(`No slicer profile for ${printer.state.name}`);
-  const copies = Math.max(1, Math.min(64, Math.round(Number(body.copies) || 1)));
+  const { plate, total: copies } = plateItems(item, body);
   const result = await slicerCall('/slice', {
-    input: library.filePath(item),
+    inputs: plate.map((p) => ({ input: library.filePath(p.item), copies: p.copies })),
     vendor: profile.vendor,
     machine: profile.machine,
     process: body.process,
     filament: body.filament,
-    copies,
     orient: !!body.orient,
     bedType: body.bedType,
     options: body.options || {},
-    projectFilaments: /\.3mf$/i.test(item.name) ? projectFilaments(library.filePath(item)) : [],
+    // A shared plate uses the filament picked; a project alone keeps its own.
+    projectFilaments: plate.length === 1 && /\.3mf$/i.test(item.name) ? projectFilaments(library.filePath(item)) : [],
     paintInfo: printer.cfg.type === 'anycubic',
   }, 25 * 60 * 1000);
   try {
-    const layer = (/^(\d+\.\d+mm)/.exec(body.process || '') || [])[1] || 'custom';
+    // Stock presets start with their layer height; imported ones may not.
+    const layer = (/^(\d+\.\d+mm)/.exec(body.process || '') || [])[1]
+      || (result.stats.layerHeight ? `${result.stats.layerHeight.toFixed(2)}mm` : 'custom');
     const material = tag((result.stats.material || 'PLA').split(';')[0]);
-    const base = tag(item.name.replace(/\.[^.]+$/, ''));
+    const base = plateName(plate);
     const name = `${base}_${tag(printer.state.id)}_${layer}_${material}${copies > 1 ? `_x${copies}` : ''}.gcode`;
     return await library.addFromStream(name, fs.createReadStream(result.output), {
       modelId: item.id,
+      ...(plate.length > 1 ? { plate: plate.map((p) => ({ modelId: p.item.id, name: p.item.name, copies: p.copies })) } : {}),
       ...(item.folder ? { folder: item.folder } : {}),
       ...(item.tags ? { tags: item.tags } : {}),
       copies,
@@ -443,6 +515,22 @@ function sendThumb(res, file) {
   });
 }
 
+// Writes an upload to disk, stopping at `limit` bytes.
+function saveUpload(req, file, limit) {
+  return new Promise((resolve, reject) => {
+    const out = fs.createWriteStream(file);
+    let size = 0;
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) { req.destroy(); out.destroy(); reject(new Error('That file is too big to be a preset')); }
+    });
+    req.on('error', (err) => { out.destroy(); reject(err); });
+    out.on('error', reject);
+    out.on('finish', resolve);
+    req.pipe(out);
+  });
+}
+
 function readBody(req) {
   return new Promise((resolve) => {
     let data = '';
@@ -486,6 +574,7 @@ const STATIC = {
   '/theme.js': ['public/theme.js', 'text/javascript; charset=utf-8'],
   '/setup.js': ['public/setup.js', 'text/javascript; charset=utf-8'],
   '/timelapses.js': ['public/timelapses.js', 'text/javascript; charset=utf-8'],
+  '/profiles.js': ['public/profiles.js', 'text/javascript; charset=utf-8'],
   '/login': ['public/login.html', 'text/html; charset=utf-8'],
   '/login.js': ['public/login.js', 'text/javascript; charset=utf-8'],
   '/styles.css': ['public/styles.css', 'text/css; charset=utf-8'],
@@ -532,6 +621,32 @@ const ACTIONS = {
   },
 };
 
+// GET /api/ha/camera/<id>/stream|snapshot?token=…
+async function haCamera(req, res, url, parts) {
+  if (!CAMERA_TOKEN) return json(res, 404, { error: 'Not found' });
+  if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Only GET' });
+  if (!tokenMatches(url.searchParams.get('token'), CAMERA_TOKEN)) return json(res, 401, { error: 'Camera token required' });
+  const printer = printers.get(parts[3] || '');
+  const resource = parts[4];
+  if (!printer || parts.length !== 5 || !['stream', 'snapshot'].includes(resource)) return json(res, 404, { error: 'Not found' });
+  if (!printer.state.online) return json(res, 503, { error: 'Printer is offline' });
+  if (resource === 'stream') {
+    const source = printer.cameraSource();
+    if (needsTranscode(source, printer.state)) return cameraRelay.serve(printer.state.id, () => printer.cameraSource(), req, res);
+    if (printer.serveCamera) return printer.serveCamera(req, res);
+    return proxy(req, res, source, { timeoutMs: 15000 });
+  }
+  // A still: the running stream's newest frame, else one from the printer.
+  const recent = cameraRelay.latest(printer.state.id);
+  try {
+    const { data, type } = recent ? { data: recent, type: 'image/jpeg' } : await timelapses.frame(printer);
+    res.writeHead(200, { 'Content-Type': type, 'Content-Length': data.length, 'Cache-Control': 'no-store' });
+    return res.end(data);
+  } catch (err) {
+    return json(res, 502, { error: err.message });
+  }
+}
+
 async function handle(req, res) {
   let url;
   try { url = new URL(req.url, 'http://localhost'); } catch { return json(res, 400, { error: 'Bad request' }); }
@@ -561,6 +676,9 @@ async function handle(req, res) {
 
   if (parts[0] !== 'api') return json(res, 404, { error: 'Not found' });
   if (url.pathname === '/api/health') return json(res, 200, { ok: true });
+  // Camera links for Home Assistant: the camera token instead of a session,
+  // for these two read-only routes only.
+  if (parts[1] === 'ha' && parts[2] === 'camera') return haCamera(req, res, url, parts);
 
   // Everything else under /api needs a signed-in user with a role that allows it.
   const ctx = auth.resolve(cookies(req)[COOKIE]);
@@ -697,6 +815,32 @@ async function handle(req, res) {
         if (!profile) throw new Error(`No slicer profile for ${p.state.name}`);
         return json(res, 200, await slicerCall(`/profiles?vendor=${encodeURIComponent(profile.vendor)}&machine=${encodeURIComponent(profile.machine)}`));
       }
+      // Settings → Slicer profiles: presets imported for a printer (changes are admins only).
+      if (parts[2] === 'imported' || parts[2] === 'import') {
+        const p = printers.get(url.searchParams.get('printerId'));
+        if (!p) throw new Error('Unknown printer');
+        const profile = slicerProfileFor(p);
+        if (!profile) throw new Error(`No slicer profile for ${p.state.name}`);
+        const q = `vendor=${encodeURIComponent(profile.vendor)}&machine=${encodeURIComponent(profile.machine)}`;
+        if (parts[2] === 'imported' && req.method === 'GET') return json(res, 200, await slicerCall(`/profiles/imported?${q}`));
+        if (parts[2] === 'imported' && req.method === 'DELETE') {
+          const body = await readBody(req);
+          return json(res, 200, await slicerCall('/profiles/remove', { vendor: profile.vendor, kind: body.kind, name: body.name }));
+        }
+        if (parts[2] === 'import' && req.method === 'POST') {
+          const name = path.basename(String(url.searchParams.get('name') || 'preset.json'));
+          if (!/\.(json|3mf|zip|orca_printer|orca_filament)$/i.test(name)) throw new Error('Choose a preset .json, an Orca preset bundle (.orca_printer, .orca_filament, .zip) or a .3mf project');
+          const tmpDir = path.join(dataDir, 'imports');
+          fs.mkdirSync(tmpDir, { recursive: true });
+          const file = path.join(tmpDir, `${crypto.randomUUID()}${path.extname(name)}`);
+          try {
+            await saveUpload(req, file, 64 * 1024 * 1024);
+            return json(res, 200, await slicerCall('/profiles/import', { input: file, name, vendor: profile.vendor, machine: profile.machine }, 60000));
+          } finally {
+            fs.rmSync(file, { force: true });
+          }
+        }
+      }
       return json(res, 404, { error: 'Not found' });
     } catch (err) {
       return json(res, 400, { error: err.message });
@@ -829,7 +973,7 @@ async function handle(req, res) {
 // A request that throws gets an error reply; it must never stop the hub.
 const server = http.createServer((req, res) => {
   handle(req, res).catch((err) => {
-    console.error(`${req.method} ${req.url} failed: ${err.stack || err}`);
+    console.error(`${req.method} ${redactToken(req.url)} failed: ${err.stack || err}`);
     if (!res.headersSent) json(res, 500, { error: 'Something went wrong in the hub' });
     else res.destroy();
   });
@@ -858,6 +1002,7 @@ server.listen(port, async () => {
 *** First run: open the hub and create the admin account with setup code ${auth.issueSetupCode()}
 `);
   started = true;
+  homeAssistant?.start();
   if (!printers.size) console.log('No printers yet: add them in the hub under Settings → Printers.');
   for (const p of printers.values()) {
     console.log(`  - ${p.state.name} (${p.cfg.type}${p.cfg.host ? ' @ ' + p.cfg.host : ''})`);
@@ -866,6 +1011,8 @@ server.listen(port, async () => {
 });
 
 process.on('SIGINT', async () => {
+  await homeAssistant?.stop().catch(() => {});
+  cameraRelay.stopAll();
   await Promise.all([...printers.values()].map((p) => p.stop()));
   process.exit(0);
 });

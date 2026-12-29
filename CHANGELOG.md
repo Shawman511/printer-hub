@@ -12,6 +12,72 @@ the app's top bar.
   the platform" prompt, and starts the print, so you don't have to press
   **Clear** first.
 
+## 0.26.0 — 2026-12-22
+
+### Added
+- **Printer cameras in Home Assistant.** Set `HA_CAMERA_TOKEN` (and
+  `HA_HUB_URL`) and each printer gets a live MJPEG stream and a still picture
+  at `/api/ha/camera/<id>/stream` and `/snapshot`, opened with `?token=`
+  instead of a sign-in. The token opens only these two. FLV and RTSP cameras,
+  such as the Kobra X's, are converted to MJPEG with FFmpeg, one per printer
+  however many are watching. The addresses are sent to Home Assistant as
+  `stream_url` and `snapshot_url` on each printer's Status entity, ready for
+  the MJPEG IP Camera integration. See [Home Assistant](docs/home-assistant.md#cameras).
+
+### Fixed
+- A Home Assistant test that could fail when the broker was slow to store the
+  hub's `online` status.
+
+## 0.25.0 — 2026-12-21
+
+### Added
+- **Home Assistant.** Set `HA_MQTT_URL` (and the broker's username and
+  password) and each printer appears in Home Assistant as a device through MQTT
+  discovery: online, status, progress, current file, time remaining, and nozzle
+  and bed temperatures and targets, plus chamber temperature and layers where
+  the printer reports them. It publishes from the dashboard's own updates, only
+  when something changes, and the entities go unavailable when the hub stops.
+  Pause, resume and cancel buttons are a separate opt-in
+  (`HA_MQTT_CONTROLS=true`). See [Home Assistant](docs/home-assistant.md).
+
+## 0.24.0 — 2026-12-19
+
+### Added
+- **Several models on one plate.** The slice dialog has **Also on this plate**:
+  add other models from the library, each with its own copies, and they're
+  arranged and sliced together into one file. Up to 16 models and 64 objects.
+  A one-color slicer project can share the plate; multi-color projects and
+  vase mode still print one model at a time.
+
+## 0.23.0 — 2026-12-10
+
+### Added
+- **Imported slicer profiles.** Settings → Slicer profiles takes print and
+  filament settings people share, or your own from OrcaSlicer: a preset
+  `.json`, an Orca preset bundle (`.orca_printer`, `.orca_filament`, `.zip`) or
+  a `.3mf` project. They show first in the Slice dialog, under **Imported**.
+  Each one builds on the printer's stock preset and keeps only what it
+  changes. Settings for another printer, printer presets and post-processing
+  scripts are left out, and the import says why. Admins import and remove them.
+  The page also links to profiles people share for each printer, such as
+  tuned Adventurer 5M packs, to download and import.
+- Files sliced with a preset whose name has no layer height are named with the
+  layer height they were sliced at, instead of `custom`.
+
+## 0.22.3 — 2026-12-09
+
+### Fixed
+- **Cameras on phones.**
+  - **Kobra X camera on iPhone:** it showed "No camera". iPhones on iOS 17.1
+    or later now play the live video (mpegts.js 1.8.2), and browsers that can't
+    play it show still pictures instead.
+  - **Fullscreen and Crop buttons on touch screens:** they appeared only on
+    mouse hover, so phones couldn't see them. They now stay visible.
+  - **Fullscreen on iPhone:** the button did nothing. Where the browser can't
+    go fullscreen, the camera now fills the window. Tap ✕ or press Esc to close it.
+  - **Frozen pictures after switching apps:** cameras now stop while the page
+    is in the background and start again when you come back.
+
 ## 0.22.2 — 2026-11-09
 
 ### Fixed

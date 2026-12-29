@@ -237,6 +237,13 @@ body {
   cursor: pointer; opacity: 0; transition: opacity 0.15s;
 }
 .cam.has-feed:hover .cam-full, .cam-full:focus-visible { opacity: 1; }
+/* Touch screens have no hover: keep the camera buttons visible. */
+@media (hover: none) { .cam.has-feed :is(.cam-full, .cam-crop) { opacity: 1; } }
+/* Fullscreen where the browser can't do it for a <div> (iPhone): fill the window. */
+.cam.window-full { position: fixed; inset: 0; z-index: 100; width: auto; height: auto; min-height: 0; aspect-ratio: auto; border-radius: 0; background: #000; }
+.cam.window-full .cam-full { opacity: 1; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); }
+.cam.window-full .cam-crop { top: max(10px, env(safe-area-inset-top)); right: calc(max(10px, env(safe-area-inset-right)) + 40px); }
+body.cam-window-full { overflow: hidden; }
 
 .body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 14px; }
 .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
@@ -450,6 +457,16 @@ select.small { padding: 4px 8px; font-size: 13px; max-width: 150px; }
 .sd-fields select, .sd-fields input[type="number"] { width: 100%; }
 .sd-fields input[type="range"] { width: 100%; accent-color: var(--accent); padding: 0; border: 0; }
 .sd-infill-val { color: var(--text); margin-left: 4px; }
+.sd-plate { display: flex; flex-direction: column; gap: 8px; }
+.sd-plate[hidden] { display: none; }
+.sd-plate .pd-section { margin: 0; }
+.sd-plate-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sd-plate-list:empty { display: none; }
+.sd-plate-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px auto; gap: 8px; align-items: center; }
+.sd-plate-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.sd-fields .sd-plate-row input[type="number"] { width: 72px; }
+.sd-plate-total { margin: 0; }
+.sd-plate-total.err { color: var(--danger); }
 .sd-status { padding: 12px 14px; border-radius: var(--r); background: var(--surface-2); font-size: 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .sd-status.ok { background: color-mix(in srgb, var(--ok) 12%, var(--surface)); }
 .sd-status.bad { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); color: var(--danger); }
@@ -804,3 +821,12 @@ dialog.video-dlg video { width: 100%; max-height: 70vh; background: #000; border
 .disk-legend strong { color: var(--text); font-weight: 600; }
 .disk-key { width: 10px; height: 10px; border-radius: 3px; box-sizing: border-box; }
 @media (max-width: 560px) { .disk-tiles { grid-template-columns: 1fr; } }
+
+/* Settings → Slicer profiles */
+.sp-printer { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.sp-import { margin-bottom: 8px; }
+.sp-result { border: 1px solid var(--border); border-radius: var(--r-lg); padding: 10px 12px; font-size: 14px; }
+.sp-result p { margin: 0 0 6px; font-weight: 600; }
+.sp-result ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.sp-result li.err { color: var(--danger); }
+.sp-result.ok { border-color: var(--ok, var(--border)); }
