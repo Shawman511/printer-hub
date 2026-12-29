@@ -30,6 +30,9 @@ that printer:
   platform" prompt (needs the serial number and check code), and Klipper
   printers reset like Mainsail's clear button. Other printers are shown as
   ready by the hub until they start something new.
+  You don't have to press **Clear** first: starting a print on a printer that
+  shows **Done** asks you to tick that the bed is clear, then clears it and
+  starts.
 - **Move:** XY jog pad, Z up/down, step size 0.1 / 1 / 10 / 50 mm, and home XY,
   Z or all.
 - **Temperatures:** nozzle and bed targets (slider or number), plus PLA, PETG
