@@ -11,6 +11,7 @@ const { OctoPrintDriver } = require('./drivers/octoprint');
 const { PrusaLinkDriver } = require('./drivers/prusalink');
 const { PrinterStore } = require('./lib/printers');
 const { Timelapses } = require('./lib/timelapse');
+const { LastSlots, applyLastSlots } = require('./lib/last-slots');
 const { storageReport } = require('./lib/storage');
 const { JobLog, planFilamentUse } = require('./lib/jobs');
 const { Library, folderPath, projectFilaments } = require('./lib/library');
@@ -60,6 +61,7 @@ const spools = new SpoolStore(dataDir, jobs);
 const auth = new AuthStore(dataDir);
 const printerStore = new PrinterStore(dataDir, DRIVERS, config.printers || []);
 const timelapses = new Timelapses(dataDir);
+const lastSlots = new LastSlots(dataDir);
 const printers = new Map(); // id -> running driver
 
 // ---- Live updates (Server-Sent Events) ---------------------------------------
@@ -618,6 +620,7 @@ const ACTIONS = {
       const started = await p.startPrint(String(body.file), { mapping: body.mapping, autoLevel: body.autoLevel });
       // Only once it has started: if the start fails, the card keeps showing Done.
       if (finished) cleared.set(p.state.id, lastFile);
+      lastSlots.remember(p.state.id, body.mapping);
       return started;
     })();
   },
@@ -949,7 +952,7 @@ async function handle(req, res) {
         return json(res, 404, { error: 'No preview' });
       }
       if (resource === 'files') return json(res, 200, await printer.listFiles());
-      if (resource === 'print-options') return json(res, 200, await printer.printOptions(String(url.searchParams.get('file') || '')));
+      if (resource === 'print-options') return json(res, 200, applyLastSlots(await printer.printOptions(String(url.searchParams.get('file') || '')), lastSlots.byPrinter[printer.state.id]));
     }
     // Upload from the browser: kept in the library, then sent to the printer.
     if (req.method === 'POST' && resource === 'upload') {

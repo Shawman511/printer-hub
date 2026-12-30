@@ -3,6 +3,14 @@
 What changed in each version. The running version is shown under the name in
 the app's top bar.
 
+## Unreleased
+
+### Changed
+- **The print dialog starts on the slots you used last time.** Each color
+  defaults to the slot it printed from on that printer's last print, as long as
+  that slot is still loaded. Before, it picked the slot with the closest color,
+  which it still does for a printer's first print or when that slot is empty.
+
 ## 0.27.0 — 2026-12-28
 
 ### Added
